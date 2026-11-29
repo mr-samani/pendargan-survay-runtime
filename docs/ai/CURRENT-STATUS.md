@@ -94,7 +94,7 @@
 
 ## CI validation
 
-- Latest code CI: [run 46135839654](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/46135839654) — production build and bundle attribution succeeded; 65 test files passed, 433 tests passed, 1 skipped; small/medium/large runtime profiles passed.
+- Latest code CI: [run 46228967603](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/46228967603) — production build and bundle attribution succeeded; 70 test files passed, 488 tests passed, 1 skipped; small/medium/large runtime profiles passed.
 - Earlier milestones remain linked in the commit history and task documentation. Use the latest branch run for the current code status.
 
 ## Next work
@@ -522,7 +522,7 @@ The first benchmark CI attempt failed at TypeScript compilation because the proj
 - Required RetailAudit questions now fail validation when any selected product has incomplete child answers. Optional RetailAudit questions preserve the legacy optional behavior.
 
 
-Latest code validation: CI run [46146878978](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/46146878978) passed production build, bundle attribution generation, 69 test files, 479 tests passed and 1 skipped. It includes Payment UI/runtime integration, dynamic payment amount serialization, Matrix_Dynamic layout/visibility and formula-driven text projection, RetailAudit final/temporary conversion and first-pass Angular UI, isolated nested child-answer editing, stable restored product-row IDs, restore-to-submit round trips, fail-closed Payment partial-save ordering tests, complete final/temporary/partial-payment CreateVoterWithDetailsDto golden payloads, EndForm/SubmitForm serialization boundaries (including nested RetailAudit child answers), and post-save callback failure isolation. Existing small/medium/large runtime profiles also passed.
+Latest code validation: CI run [46228967603](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/46228967603) passed production build, bundle attribution generation, 70 test files, 488 tests passed and 1 skipped. It also verifies ABP restore-envelope unwrapping, structured backend error preservation (including quota/policy code, details and validationErrors), empty-response rejection, and all existing Payment, Matrix_Dynamic, RetailAudit, EndForm and payload-golden coverage. Existing small/medium/large runtime profiles also passed.
 
 
 ## API response envelope and error preservation
