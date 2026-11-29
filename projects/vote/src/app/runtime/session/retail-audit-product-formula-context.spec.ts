@@ -53,7 +53,7 @@ function context(): SurveyFormulaEvaluationContext {
   };
 }
 function withStaleChildAnswer(base: SurveyFormulaEvaluationContext): SurveyFormulaEvaluationContext {
-  const current = base.answers.instances.root!;
+  const current = base.answers.instances['root']!;
   return {
     ...base,
     answers: {
@@ -62,8 +62,8 @@ function withStaleChildAnswer(base: SurveyFormulaEvaluationContext): SurveyFormu
         ...base.answers.instances,
         root: {
           ...current,
-          child: { ...current.child!, value: 777, selectedOptionIds: ['stale'] },
-          unrelated: { ...current.unrelated!, value: 444 },
+          child: { ...current['child']!, value: 777, selectedOptionIds: ['stale'] },
+          unrelated: { ...current['unrelated']!, value: 444 },
         },
       },
     },
@@ -83,8 +83,8 @@ describe('RetailAudit product formula context', () => {
       retaliVariables: { discount: '4' },
     }, [{ questionId: 'group-fid', questionChilds: [{ questionId: 'child-fid', answer: 9 }] }]);
     expect(first.isValid && second.isValid).toBe(true);
-    expect(first.context!.answers.instances.root!['child']!.value).toBe(5);
-    expect(second.context!.answers.instances.root!['child']!.value).toBe(9);
+    expect(first.context!.answers.instances['root']!['child']!.value).toBe(5);
+    expect(second.context!.answers.instances['root']!['child']!.value).toBe(9);
     expect(first.context!.loopVariables).toMatchObject({
       discount: '2', 'Qretailfid.Data.price': '12.5',
     });
@@ -92,24 +92,24 @@ describe('RetailAudit product formula context', () => {
       discount: '4', 'Qretailfid.Data.price': '30',
     });
     expect(first.context!.loopVariables).not.toHaveProperty('price');
-    expect(first.context!.answers.instances.root!['retail']!.value).toMatchObject({ identificationCode: 1 });
-    expect(second.context!.answers.instances.root!['retail']!.value).toMatchObject({ identificationCode: 2 });
-    expect(base.answers.instances.root!['child']!.value).toBe(777);
-    expect(first.context!.answers.instances.root!['unrelated']!.value).toBe(444);
+    expect(first.context!.answers.instances['root']!['retail']!.value).toMatchObject({ identificationCode: 1 });
+    expect(second.context!.answers.instances['root']!['retail']!.value).toMatchObject({ identificationCode: 2 });
+    expect(base.answers.instances['root']!['child']!.value).toBe(777);
+    expect(first.context!.answers.instances['root']!['unrelated']!.value).toBe(444);
   });
   it('resets a descendant omitted by the current product instead of reusing a sibling value', () => {
     const base = withStaleChildAnswer(context());
     const result = createRetailAuditProductFormulaContext(base, 'retail-db', { identificationCode: 1 }, []);
     expect(result.isValid).toBe(true);
-    expect(result.context!.answers.instances.root!['child']!.value).toBeNull();
-    expect(result.context!.answers.instances.root!['group']!.value).toBeNull();
+    expect(result.context!.answers.instances['root']!['child']!.value).toBeNull();
+    expect(result.context!.answers.instances['root']!['group']!.value).toBeNull();
   });
   it('normalizes selected options to canonical option IDs', () => {
     const result = createRetailAuditProductFormulaContext(context(), 'retail-fid', { identificationCode: 1 }, [
       { questionId: 'choice-fid', answer: 'yes-fid' },
     ]);
     expect(result.isValid).toBe(true);
-    expect(result.context!.answers.instances.root!['choice']!.selectedOptionIds).toEqual(['yes']);
+    expect(result.context!.answers.instances['root']!['choice']!.selectedOptionIds).toEqual(['yes']);
   });
   it('rejects child answers that belong to another question', () => {
     const result = createRetailAuditProductFormulaContext(context(), 'retail-fid', { identificationCode: 1 }, [
