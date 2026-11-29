@@ -1,4 +1,5 @@
 import type { FormulaEngineService } from 'ngx-exp-parser';
+import { cleanUpLegacyFormula } from '../session/legacy-formula-normalizer';
 import { ExpressionTargetsEnum } from '@service-proxies/models';
 import type {
   DefinitionDiagnostic,
@@ -100,10 +101,13 @@ function compileExpression(
   const path = 'formExpressions[' + index + ']';
   const formulaId = surveyId + '::expression::' + source.id;
   const isDynamicFilterTemplate = source.targetType === ExpressionTargetsEnum.FilterDynamicAnswer;
+  const expressionText = isDynamicFilterTemplate
+    ? source.expressionText
+    : cleanUpLegacyFormula(source.expressionText);
   const result = isDynamicFilterTemplate
-    ? compileDynamicFilterTemplate(source.expressionText, source.isActive, formulaId, path, diagnostics)
+    ? compileDynamicFilterTemplate(expressionText, source.isActive, formulaId, path, diagnostics)
     : compileFormula(
-      source.expressionText,
+      expressionText,
       source.isActive,
       formulaId,
       path,
@@ -114,7 +118,7 @@ function compileExpression(
   return {
     id: source.id,
     formulaId: result.formulaId,
-    expressionText: source.expressionText,
+    expressionText,
     isDynamicFilterTemplate,
     actionType: source.actionType,
     targetType: source.targetType,
@@ -177,8 +181,9 @@ function compileGlobalVariable(
 ): CompiledGlobalVariable {
   const path = 'formGlobalVariables[' + index + ']';
   const formulaId = surveyId + '::global-variable::' + source.id;
+  const expression = cleanUpLegacyFormula(source.expression);
   const result = compileFormula(
-    source.expression,
+    expression,
     source.isActive,
     formulaId,
     path,
@@ -193,7 +198,7 @@ function compileGlobalVariable(
     formQuestionUniqueId: source.formQuestionUniqueId,
     formulaId: result.formulaId,
     title: source.title,
-    expression: source.expression,
+    expression,
     type: source.type,
     isActive: source.isActive,
     isCompiled: result.isCompiled,
