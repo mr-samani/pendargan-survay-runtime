@@ -25,7 +25,7 @@ export interface XamarinVoiceRecordEnvelope {
 }
 
 export interface XamarinVoiceHttpTransport {
-  post<T>(url: string, body: XamarinVoiceRecordInputDto): Promise<{ readonly result: T }>;
+  post(url: string, body: XamarinVoiceRecordInputDto): Promise<{ readonly result: XamarinVoiceRecordOutputDto }>;
 }
 
 export interface XamarinVoiceRecorderOptions {
@@ -83,7 +83,7 @@ export class XamarinVoiceRecorder {
     }
     this.operation = 'starting';
     try {
-      const response = await this.transport.post<XamarinVoiceRecordOutputDto>(this.startUrl, {
+      const response = await this.transport.post(this.startUrl, {
         voiceRecordTypeEnum: 51,
         requestType: 1,
         guid: params.formGuid,
@@ -120,7 +120,7 @@ export class XamarinVoiceRecorder {
     }
     this.operation = 'stopping';
     try {
-      const response = await this.transport.post<XamarinVoiceRecordOutputDto>(this.stopUrl, {
+      const response = await this.transport.post(this.stopUrl, {
         voiceRecordTypeEnum: 51,
         requestType: 2,
         guid: params.formGuid,

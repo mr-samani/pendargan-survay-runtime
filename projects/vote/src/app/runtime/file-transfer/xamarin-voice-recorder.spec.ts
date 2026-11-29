@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { XamarinVoiceRecorder, type XamarinVoiceHttpTransport } from './xamarin-voice-recorder';
+import { XamarinVoiceRecorder, type XamarinVoiceHttpTransport, type XamarinVoiceRecordInputDto, type XamarinVoiceRecordOutputDto } from './xamarin-voice-recorder';
 
 function setup() {
   const calls: Array<{ url: string; body: unknown }> = [];
-  const post = vi.fn(async <T>(url: string, body: never) => {
+  const post = vi.fn(async (url: string, body: XamarinVoiceRecordInputDto) => {
     calls.push({ url, body });
     const result = url.endsWith('/StartVoiceRecorder')
       ? { simpleResult: true, fullFilePath: '/device/voice.ogg', fileIdUnique: 'native-file-id' }
       : { simpleResult: true, fileIdUnique: 'native-file-id-final' };
-    return { result: result as T };
+    return { result: result as XamarinVoiceRecordOutputDto };
   });
   const transport: XamarinVoiceHttpTransport = { post };
   const recorder = new XamarinVoiceRecorder(transport, { hybridUrl: 'https://hybrid.example/' });
@@ -85,7 +85,7 @@ describe('XamarinVoiceRecorder', () => {
   });
 
   it('returns false when the native host declines to start recording', async () => {
-    const post = vi.fn(async <T>() => ({ result: { simpleResult: false } as T }));
+    const post = vi.fn(async (_url: string, _body: XamarinVoiceRecordInputDto) => ({ result: { simpleResult: false } as XamarinVoiceRecordOutputDto }));
     const recorder = new XamarinVoiceRecorder({ post }, { hybridUrl: 'https://hybrid.example' });
     expect(await recorder.start(params)).toBe(false);
     expect(recorder.recording).toBe(false);
