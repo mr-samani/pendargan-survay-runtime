@@ -13,7 +13,8 @@ import { buildMatrixDynamicLayout, projectVisibleMatrixDynamicLayout } from './m
 export class MatrixDynamic extends QuestionBase {
   readonly children = computed(() => {
     const parent = this.question();
-    return this.vote.questions.filter((item) => item.parentUniqueId === parent.uniqueId);
+    const parentRefs = new Set([parent.uniqueId, parent.uniqueIdPerForm].filter((value): value is string => !!value));
+    return this.vote.questions.filter((item) => !!item.parentUniqueId && parentRefs.has(item.parentUniqueId));
   });
 
   readonly layout = computed(() =>

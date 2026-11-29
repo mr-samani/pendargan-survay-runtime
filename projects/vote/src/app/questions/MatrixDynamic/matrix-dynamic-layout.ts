@@ -1,5 +1,6 @@
 export interface MatrixDynamicChild {
   readonly uniqueId?: string;
+  readonly uniqueIdPerForm?: string;
   readonly title?: string | null;
   readonly description?: string | null;
   readonly questionType?: number;
@@ -53,14 +54,14 @@ export function buildMatrixDynamicLayout<TChild extends MatrixDynamicChild>(
   }
 
   const diagnostics: MatrixDynamicLayoutDiagnostic[] = [];
-  const identities = children.map(child => child.uniqueId).filter((id): id is string => !!id);
+  const identities = children.map(child => child.uniqueIdPerForm ?? child.uniqueId).filter((id): id is string => !!id);
   if (new Set(identities).size !== identities.length) diagnostics.push({ code: 'MATRIX_CHILD_ID_DUPLICATE', path: 'children', message: 'Matrix child question IDs must be unique.' });
   if (children.length % columnCount !== 0) diagnostics.push({ code: 'MATRIX_CHILD_COUNT_MISMATCH', path: 'children', message: 'Matrix child questions must fill complete rows.' });
   const isValid = diagnostics.length === 0;
   const columns = Array.from({ length: columnCount }, (_, index) => {
     const child = children[index];
     return Object.freeze({
-      id: child?.uniqueId ?? `column-${index}`,
+      id: child?.uniqueIdPerForm ?? child?.uniqueId ?? `column-${index}`,
       columnIndex: index,
       questionType: child?.questionType,
       description: child ? (child.effectiveDescription?.() ?? child.description ?? '') : '',
@@ -73,7 +74,7 @@ export function buildMatrixDynamicLayout<TChild extends MatrixDynamicChild>(
       const cells = Object.freeze(children.slice(offset, offset + columnCount));
       const first = cells[0];
       rows.push(Object.freeze({
-        id: first?.uniqueId ?? `row-${rows.length}`,
+        id: first?.uniqueIdPerForm ?? first?.uniqueId ?? `row-${rows.length}`,
         title: first ? (first.effectiveTitle?.() ?? first.title ?? '') : '',
         cells,
       }));

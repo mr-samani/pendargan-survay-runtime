@@ -43,7 +43,7 @@ describe('buildMatrixDynamicLayout', () => {
 
   it('reports stable diagnostics for incomplete rows and duplicate child identities', () => {
     expect(buildMatrixDynamicLayout(children.slice(0, 3), 2).diagnostics.map(item => item.code)).toContain('MATRIX_CHILD_COUNT_MISMATCH');
-    const duplicate = buildMatrixDynamicLayout([{ ...children[0] }, { ...children[1], uniqueId: 'r1c1' }], 2);
+    const duplicate = buildMatrixDynamicLayout([{ ...children[0], uniqueIdPerForm: 'duplicate-form' }, { ...children[1], uniqueId: 'r1c1', uniqueIdPerForm: 'duplicate-form' }], 2);
     expect(duplicate.isValid).toBe(false);
     expect(duplicate.diagnostics.map(item => item.code)).toContain('MATRIX_CHILD_ID_DUPLICATE');
   });

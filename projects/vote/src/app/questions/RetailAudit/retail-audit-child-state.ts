@@ -26,7 +26,7 @@ export interface RetailAuditChildNode {
   readonly options: readonly RetailAuditChildOption[];
   readonly questionChilds: readonly RetailAuditChildNode[];
 }
-export interface RetailAuditChildFormulaProjection { readonly questionVisibility?: Readonly<Record<string, boolean>>; readonly optionVisibility?: Readonly<Record<string, boolean>>; readonly questionTitles?: Readonly<Record<string, string>>; readonly optionTitles?: Readonly<Record<string, string>>; }
+export interface RetailAuditChildFormulaProjection { readonly questionVisibility?: Readonly<Record<string, boolean>>; readonly optionVisibility?: Readonly<Record<string, boolean>>; readonly questionTitles?: Readonly<Record<string, string>>; readonly optionTitles?: Readonly<Record<string, string>>; readonly retaliVariables?: Readonly<Record<string, string>>; readonly diagnostics?: readonly { readonly code: string; readonly path: string; readonly message: string; readonly severity?: 'error' | 'warning' }[]; }
 export interface RetailAuditChildRow {
   readonly node: RetailAuditChildNode;
   readonly depth: number;
@@ -168,7 +168,6 @@ export function isRetailAuditChildLongText(node: RetailAuditChildNode): boolean 
 }
 export function isRetailAuditChildInputType(node: RetailAuditChildNode): 'number' | 'date' | 'time' | 'email' | 'text' {
   switch (node.questionType) {
-    case FormQuestionTypesEnum.Numeric:
     case FormQuestionTypesEnum.Numeric:
     case FormQuestionTypesEnum.Matrix_MultiNumeric: return 'number';
     case FormQuestionTypesEnum.Date: return 'date';
