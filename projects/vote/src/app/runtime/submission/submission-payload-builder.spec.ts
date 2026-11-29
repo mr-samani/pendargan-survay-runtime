@@ -60,6 +60,17 @@ describe('buildCreateVoterWithDetailsDto', () => {
     expect(json.partialRegisterForPayment).toBeUndefined();
   });
 
+  it('preserves both numeric and unique voice file IDs in the generated voter-detail DTO', () => {
+    const result = buildCreateVoterWithDetailsDto({
+      ...metadata,
+      voiceRecordFileIdUnique: [{ fileId: 12345, fileUniqueId: 'voice-unique-id', order: 0 }],
+    }, answers());
+    expect(result.isValid).toBe(true);
+    expect(JSON.parse(JSON.stringify(result.dto?.voterDetail?.voiceRecordFileIdUnique))).toEqual([
+      { fileId: 12345, fileUniqueId: 'voice-unique-id', order: 0 },
+    ]);
+  });
+
   it('omits zero GPS values exactly as the legacy client did', () => {
     const result = buildCreateVoterWithDetailsDto({
       ...metadata, latitude: 0, longitude: 0, gpsAccuracy: 0, regionUniqueId: '',

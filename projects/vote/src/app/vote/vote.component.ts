@@ -299,7 +299,7 @@ export class VoteComponent implements OnInit, OnDestroy {
       const voice = this.fileTransfers.getVoiceSubmissionReference();
       return {
         ...prepared,
-        voiceRecordFileIdUnique: [{ fileUniqueId: voice.fileUniqueId, order: 0 }],
+        voiceRecordFileIdUnique: [{ fileId: voice.fileId, fileUniqueId: voice.fileUniqueId, order: 0 }],
       };
     };
     const trackingHooks: RuntimeSubmissionHooks = {

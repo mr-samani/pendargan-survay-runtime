@@ -30,7 +30,7 @@ The host exposes the browser voice recorder, sends its resulting audio file thro
 - The canonical answer bridge writes uploaded files to the correct question and answer-instance namespace.
 - Final submission is blocked if a selected upload is uploading, retrying, failed, or cancelled.
 - Before submission, every completed question-file upload must be present in its originating canonical answer instance.
-- Voice submission requires exactly one successful voice upload and a safe numeric file ID; its unique ID is added to voter-detail metadata. On accepted final saves only, the optional KBrowser `deleteVoiceFromClient(formGuid)` bridge is invoked best-effort; temporary and partial saves intentionally retain the device recording.
+- Voice submission requires exactly one successful upload and preserves both the safe numeric `fileId` and `fileUniqueId` in voter-detail metadata, matching the archived `FileVoterAnswerDetailsDto` contract. On accepted final saves only, the optional KBrowser `deleteVoiceFromClient(formGuid)` bridge is invoked best-effort; temporary and partial saves intentionally retain the device recording.
 - Existing saved file answers are restored as canonical answer values; they do not require re-upload.
 
 ## Remaining external verification
