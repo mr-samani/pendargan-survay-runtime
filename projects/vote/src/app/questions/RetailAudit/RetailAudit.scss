@@ -59,3 +59,17 @@
 .priority-options .priority-choice { display: flex; align-items: center; gap: .5rem; }
 .priority-options .priority-choice > label { display: flex; align-items: center; gap: .5rem; flex: 1; }
 .priority-options .priority-choice > button { min-width: 2rem; }
+
+.emoji-options { display: flex; flex-wrap: wrap; gap: 10px; }
+.emoji-option {
+  display: grid; justify-items: center; align-content: start; gap: 7px; min-width: 84px;
+  padding: 10px; border: 1px solid var(--input-border, #cbd5e1); border-radius: 10px;
+  background: transparent; color: inherit; cursor: pointer; text-align: center;
+}
+.emoji-option img { width: 44px; height: 44px; object-fit: contain; }
+.emoji-option.selected {
+  border-color: var(--primary-color, #0078d4);
+  background: color-mix(in srgb, var(--primary-color, #0078d4) 10%, transparent);
+}
+.emoji-option:disabled { opacity: .55; cursor: not-allowed; }
+.clear-child-value { justify-self: start; }

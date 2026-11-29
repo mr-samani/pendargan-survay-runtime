@@ -7,6 +7,7 @@ export interface RetailAuditChildOption {
   readonly id: string;
   readonly title: string;
   readonly visible: boolean;
+  readonly imageUrl?: string;
 }
 export interface RetailAuditChildNode {
   readonly questionId: string;
@@ -108,6 +109,8 @@ export function buildRetailAuditChildTree(
         id: option.uniqueIdPerForm ?? option.uniqueId ?? '',
         title: projectedText(formulaProjection?.optionTitles, option.uniqueIdPerForm, option.uniqueId) ?? option.title ?? '',
         visible: projected(formulaProjection?.optionVisibility, option.uniqueIdPerForm, option.uniqueId) ?? (option.runtimeVisibility ?? (option.canShow !== false && option.dontShow !== true)),
+        imageUrl: typeof option.settings?.['imageUrl'] === 'string' && option.settings['imageUrl'].trim()
+          ? option.settings['imageUrl'] as string : undefined,
       })).filter((option) => option.id.length > 0)),
       questionChilds: Object.freeze(children),
     });

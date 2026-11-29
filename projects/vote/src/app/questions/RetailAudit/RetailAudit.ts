@@ -209,6 +209,9 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   isRating(node: RetailAuditChildNode): boolean {
     return node.questionType === FormQuestionTypesEnum.Rating;
   }
+  isEmoji(node: RetailAuditChildNode): boolean {
+    return node.questionType === FormQuestionTypesEnum.Emoji;
+  }
   scaleSteps(node: RetailAuditChildNode): readonly number[] {
     return node.questionType === FormQuestionTypesEnum.NPS
       ? this.buildSteps(node, 0, 10)

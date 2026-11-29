@@ -152,6 +152,22 @@ describe('RetailAudit isolated child-answer state', () => {
     ]);
     expect(validateRetailAuditChildTree(invalid)).toBe(false);
   });
+  it('projects legacy Emoji imageUrl settings and supports a single image-backed choice', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const emoji = {
+      ...question('emoji', 'retail', FormQuestionTypesEnum.Emoji),
+      questionOptions: [
+        { uniqueId: 'happy', uniqueIdPerForm: 'happy-form', title: 'Happy', settings: { imageUrl: '/assets/happy.svg' } },
+        { uniqueId: 'sad', uniqueIdPerForm: 'sad-form', title: 'Sad', settings: { imageUrl: '/assets/sad.svg' } },
+      ],
+    } as unknown as QuestionModel;
+    const tree = buildRetailAuditChildTree(root, [emoji]);
+    expect(tree[0].options.map(option => option.imageUrl)).toEqual(['/assets/happy.svg', '/assets/sad.svg']);
+    const selected = updateRetailAuditChildAnswer(tree, 'emoji-form', 'happy-form', ['happy-form']);
+    expect(selected[0].selectedOptionIds).toEqual(['happy-form']);
+    expect(validateRetailAuditChildTree(selected)).toBe(true);
+  });
+
   it('supports source-verified Matrix_Dynamic cell answer types', () => {
     const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
     const numeric = question('numeric-cell', 'retail', FormQuestionTypesEnum.Matrix_MultiNumeric);

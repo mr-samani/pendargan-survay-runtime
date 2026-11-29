@@ -92,6 +92,24 @@
                 }
               }
             </div>
+          } @else if (isEmoji(row.node)) {
+            <div class="emoji-options" role="group" [attr.aria-label]="row.node.title">
+              @for (option of row.node.options; track option.id) {
+                @if (option.visible) {
+                  <button type="button" class="emoji-option"
+                    [class.selected]="isOptionSelected(row.node, option.id)"
+                    [disabled]="disabled()" [attr.aria-pressed]="isOptionSelected(row.node, option.id)"
+                    (click)="updateSingleChoice(row.node.questionId, option.id)">
+                    @if (option.imageUrl) { <img [src]="option.imageUrl" alt="" loading="lazy" /> }
+                    <span>{{ option.title }}</span>
+                  </button>
+                }
+              }
+            </div>
+            @if (!row.node.isRequired && row.node.selectedOptionIds.length) {
+              <button type="button" class="clear-child-value" [disabled]="disabled()"
+                (click)="clearChildValue(row.node.questionId)">{{ 'ClearAnswer' | translate }}</button>
+            }
           } @else if (isChoice(row.node) && isMultiChoice(row.node)) {
             <div class="child-options">
               @for (option of row.node.options; track option.id) {
