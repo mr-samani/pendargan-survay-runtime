@@ -56,11 +56,12 @@ export function serializeRetailAuditRows(
     };
     const details = [...serializeQuestionAnswer(dynamicQuestion, dynamicAnswer)];
     const children = Array.isArray(row['questionChilds']) ? row['questionChilds'] : [];
-    const flattenChildren = (values: readonly unknown[]): unknown[] => values.flatMap((value) => {
+    const flattenChildren = (values: readonly unknown[], ancestorsVisible = true): unknown[] => values.flatMap((value) => {
       const child = record(value);
-      if (![FormQuestionTypesEnum.Matrix, FormQuestionTypesEnum.Matrix_Dynamic, FormQuestionTypesEnum.Group]
-        .includes(child['questionType'] as FormQuestionTypesEnum)) return [value];
-      return flattenChildren(Array.isArray(child['questionChilds']) ? child['questionChilds'] : []);
+      const visible = ancestorsVisible && child['isActive'] !== false && child['isVisible'] !== false && child['dontShow'] !== true && child['endForm'] !== true;
+      if (!visible) return [];
+      if (![FormQuestionTypesEnum.Matrix, FormQuestionTypesEnum.Matrix_Dynamic, FormQuestionTypesEnum.Group].includes(child['questionType'] as FormQuestionTypesEnum)) return [value];
+      return flattenChildren(Array.isArray(child['questionChilds']) ? child['questionChilds'] : [], visible);
     });
     const flattened = flattenChildren(children);
 
@@ -79,9 +80,10 @@ export function serializeRetailAuditRows(
       if (endedQuestionIds.has(childQuestion.id)) return;
       details.push(...serializeQuestionAnswer(childQuestion, childAnswer(childQuestion, child, answer.updatedAtRevision), {
         dynamicDataRecordId: id,
-        isVisible: child['isActive'] !== false && child['dontShow'] !== true,
+        isVisible: child['isActive'] !== false && child['isVisible'] !== false && child['dontShow'] !== true,
         isEndForm: child['endForm'] === true,
-        hasVisibleQuestionOrOption: child['hasVisibleQuestionOrOption'] !== false,
+        hasVisibleQuestionOrOption: child['hasVisibleQuestionOrOption'] !== false && child['isVisible'] !== false,
+        visibleOptionIds: visibleOptionIds(child, childQuestion),
       }));
     });
 
@@ -99,6 +101,11 @@ export function serializeRetailAuditRows(
   return { repeatSections, variablesLastValue };
 }
 
+function visibleOptionIds(child: Readonly<Record<string, unknown>>, question: SurveyQuestionDefinition): readonly string[] {
+  const projected = Array.isArray(child['options']) ? child['options'] : undefined;
+  if (projected) return projected.flatMap(value => { const option = record(value); return option['visible'] === true && typeof option['id'] === 'string' ? [option['id']] : []; });
+  return question.options.filter(option => option.source['dontShow'] !== true).map(option => option.id);
+}
 function childAnswer(
   question: SurveyQuestionDefinition,
   child: Readonly<Record<string, unknown>>,

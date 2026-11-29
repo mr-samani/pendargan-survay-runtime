@@ -44,7 +44,9 @@ export class MatrixDynamic extends QuestionBase {
   }
 
   cellVisible(child: QuestionModel): boolean {
-    return child.isActive === true && !child.runtimeEndForm() && child.runtimeVisibility() !== false && child.canShow() === true;
+    if (child.isActive !== true || child.runtimeEndForm()) return false;
+    const runtimeVisibility = child.runtimeVisibility();
+    return runtimeVisibility === undefined ? child.canShow() === true : runtimeVisibility;
   }
 
 }

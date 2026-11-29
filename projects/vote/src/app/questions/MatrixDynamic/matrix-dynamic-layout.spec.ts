@@ -41,6 +41,15 @@ describe('buildMatrixDynamicLayout', () => {
     expect(layout.childCount).toBe(3);
   });
 
+  it('reports stable diagnostics for incomplete rows and duplicate child identities', () => {
+    expect(buildMatrixDynamicLayout(children.slice(0, 3), 2).diagnostics.map(item => item.code)).toContain('MATRIX_CHILD_COUNT_MISMATCH');
+    const duplicate = buildMatrixDynamicLayout([{ ...children[0] }, { ...children[1], uniqueId: 'r1c1' }], 2);
+    expect(duplicate.isValid).toBe(false);
+    expect(duplicate.diagnostics.map(item => item.code)).toContain('MATRIX_CHILD_ID_DUPLICATE');
+  });
+  it('reports invalid column-count configuration', () => {
+    expect(buildMatrixDynamicLayout(children, 0).diagnostics[0]?.code).toBe('MATRIX_COLUMN_COUNT_INVALID');
+  });
   it('rejects zero, negative, fractional and non-finite column counts', () => {
     for (const count of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(buildMatrixDynamicLayout(children, count).isValid).toBe(false);

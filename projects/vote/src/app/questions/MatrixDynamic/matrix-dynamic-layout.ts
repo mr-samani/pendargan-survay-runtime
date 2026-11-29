@@ -20,12 +20,14 @@ export interface MatrixDynamicRow<TChild extends MatrixDynamicChild> {
   readonly cells: readonly TChild[];
 }
 
+export interface MatrixDynamicLayoutDiagnostic { readonly code: string; readonly path: string; readonly message: string; }
 export interface MatrixDynamicLayout<TChild extends MatrixDynamicChild> {
   readonly columns: readonly MatrixDynamicColumn[];
   readonly rows: readonly MatrixDynamicRow<TChild>[];
   readonly isValid: boolean;
   readonly columnCount: number;
   readonly childCount: number;
+  readonly diagnostics: readonly MatrixDynamicLayoutDiagnostic[];
 }
 
 /**
@@ -46,10 +48,15 @@ export function buildMatrixDynamicLayout<TChild extends MatrixDynamicChild>(
       isValid: false,
       columnCount,
       childCount: children.length,
+      diagnostics: Object.freeze([{ code: 'MATRIX_COLUMN_COUNT_INVALID', path: 'matrixParts', message: 'Matrix column count must be a positive integer.' }]),
     });
   }
 
-  const isValid = children.length % columnCount === 0;
+  const diagnostics: MatrixDynamicLayoutDiagnostic[] = [];
+  const identities = children.map(child => child.uniqueId).filter((id): id is string => !!id);
+  if (new Set(identities).size !== identities.length) diagnostics.push({ code: 'MATRIX_CHILD_ID_DUPLICATE', path: 'children', message: 'Matrix child question IDs must be unique.' });
+  if (children.length % columnCount !== 0) diagnostics.push({ code: 'MATRIX_CHILD_COUNT_MISMATCH', path: 'children', message: 'Matrix child questions must fill complete rows.' });
+  const isValid = diagnostics.length === 0;
   const columns = Array.from({ length: columnCount }, (_, index) => {
     const child = children[index];
     return Object.freeze({
@@ -79,6 +86,7 @@ export function buildMatrixDynamicLayout<TChild extends MatrixDynamicChild>(
     isValid,
     columnCount,
     childCount: children.length,
+    diagnostics: Object.freeze(diagnostics.map(item => Object.freeze(item))),
   });
 }
 

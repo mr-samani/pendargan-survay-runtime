@@ -447,4 +447,23 @@ describe('restoreRetailAuditAnswer', () => {
       item.formQuestionUniqueId === 'second-child-db')).toBe(false);
   });
 
+
+  it('matches final and temporary RetailAudit payload rules and excludes product-hidden descendants', () => {
+    const { definition: def, retail } = definition();
+    const answer: QuestionAnswerState = { questionId: retail.id, value: [
+      { identificationCode: 31, answerTitle: 'Final product', formValid: true, retaliVariables: { region: 'north' }, questionChilds: [{ questionId: 'child-db', questionType: FormQuestionTypesEnum.Numeric, answer: 8, isActive: true, isVisible: true, dontShow: false, endForm: false, questionChilds: [] }] },
+      { identificationCode: 32, answerTitle: 'Draft product', formValid: undefined, retaliVariables: { region: 'south' }, questionChilds: [{ questionId: 'child-db', questionType: FormQuestionTypesEnum.Numeric, answer: 4, isActive: true, isVisible: true, dontShow: false, endForm: false, questionChilds: [] }] },
+      { identificationCode: 33, answerTitle: 'Hidden product', formValid: true, retaliVariables: {}, questionChilds: [{ questionId: 'child-db', questionType: FormQuestionTypesEnum.Numeric, answer: 99, isActive: true, isVisible: false, dontShow: false, endForm: false, questionChilds: [] }] },
+    ], selectedOptionIds: [], isDirty: true, updatedAtRevision: 7 };
+    const finalPayload = serializeRetailAuditRows(retail, answer, def, false);
+    const temporaryPayload = serializeRetailAuditRows(retail, answer, def, true);
+    expect(finalPayload.repeatSections).toHaveLength(2);
+    expect(temporaryPayload.repeatSections).toHaveLength(3);
+    expect(finalPayload.repeatSections.map(section => section.variablesRepeatedSectionValue)).toEqual([{ region: 'north' }, {}]);
+    expect(finalPayload.repeatSections.map(section => section.voterAnswerDetails?.map(detail => ({ formQuestionUniqueId: detail.formQuestionUniqueId, dynamicDataRecordId: detail.dynamicDataRecordId, answerTitle: detail.answerTitle, answerDescription: detail.answerDescription })))).toEqual([
+      [{ formQuestionUniqueId: 'retail-db', dynamicDataRecordId: 31, answerTitle: 'Final product', answerDescription: '' }, { formQuestionUniqueId: 'child-db', dynamicDataRecordId: 31, answerTitle: '', answerDescription: '8' }],
+      [{ formQuestionUniqueId: 'retail-db', dynamicDataRecordId: 33, answerTitle: 'Hidden product', answerDescription: '' }],
+    ]);
+    expect(temporaryPayload.repeatSections[1]?.voterAnswerDetails?.[1]?.answerDescription).toBe('4');
+  });
 });
