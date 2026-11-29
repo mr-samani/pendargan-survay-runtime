@@ -183,10 +183,12 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     return node.questionType === FormQuestionTypesEnum.Rating;
   }
   scaleSteps(node: RetailAuditChildNode): readonly number[] {
-    return this.buildSteps(node, 1, 10);
+    return node.questionType === FormQuestionTypesEnum.NPS
+      ? this.buildSteps(node, 0, 10)
+      : this.buildSteps(node, 1, 5);
   }
   ratingSteps(node: RetailAuditChildNode): readonly number[] {
-    return this.buildSteps(node, 0, 100, 1);
+    return this.buildSteps(node, 1, 5);
   }
   numericValue(node: RetailAuditChildNode): number {
     const value = Number(node.answer);

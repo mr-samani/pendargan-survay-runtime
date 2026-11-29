@@ -69,15 +69,25 @@ export function validateScalarAnswer(
   const empty = value === '' || value === null || value === undefined;
   if (empty) return constraints.required ? { code: 'required' } : null;
 
-  if (questionType === FormQuestionTypesEnum.Numeric || questionType === FormQuestionTypesEnum.Point) {
+  const numericType = questionType === FormQuestionTypesEnum.Numeric ||
+    questionType === FormQuestionTypesEnum.Point ||
+    questionType === FormQuestionTypesEnum.Point_NumericScale ||
+    questionType === FormQuestionTypesEnum.NPS ||
+    questionType === FormQuestionTypesEnum.Rating ||
+    questionType === FormQuestionTypesEnum.Matrix_MultiNumeric;
+  if (numericType) {
     const number = typeof value === 'number' ? value : Number(value);
     if (!Number.isFinite(number)) return { code: 'invalid' };
-    const minimum = constraints.minimum == null
-      ? (questionType === FormQuestionTypesEnum.Point ? 0 : null)
-      : Number(constraints.minimum);
-    const maximum = constraints.maximum == null
-      ? (questionType === FormQuestionTypesEnum.Point ? 100 : null)
-      : Number(constraints.maximum);
+    const defaultMinimum = questionType === FormQuestionTypesEnum.Point ||
+      questionType === FormQuestionTypesEnum.NPS ? 0 :
+      questionType === FormQuestionTypesEnum.Point_NumericScale ||
+      questionType === FormQuestionTypesEnum.Rating ? 1 : null;
+    const defaultMaximum = questionType === FormQuestionTypesEnum.Point ? 100 :
+      questionType === FormQuestionTypesEnum.NPS ? 10 :
+      questionType === FormQuestionTypesEnum.Point_NumericScale ||
+      questionType === FormQuestionTypesEnum.Rating ? 5 : null;
+    const minimum = constraints.minimum == null ? defaultMinimum : Number(constraints.minimum);
+    const maximum = constraints.maximum == null ? defaultMaximum : Number(constraints.maximum);
     if (minimum !== null && Number.isFinite(minimum) && number < minimum) return { code: 'min' };
     if (maximum !== null && Number.isFinite(maximum) && number > maximum) return { code: 'max' };
     if (questionType === FormQuestionTypesEnum.Numeric && constraints.isDecimal && constraints.maxDecimalDigit != null) {

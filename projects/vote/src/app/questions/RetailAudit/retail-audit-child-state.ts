@@ -237,12 +237,14 @@ function isNumericAnswerType(type: FormQuestionTypesEnum | undefined): boolean {
 }
 function defaultMinimum(type: FormQuestionTypesEnum | undefined): number | undefined {
   if (type === FormQuestionTypesEnum.Point || type === FormQuestionTypesEnum.Rating) return 0;
-  if (type === FormQuestionTypesEnum.Point_NumericScale || type === FormQuestionTypesEnum.NPS) return 1;
+  if (type === FormQuestionTypesEnum.Point_NumericScale || type === FormQuestionTypesEnum.Rating) return 1;
+  if (type === FormQuestionTypesEnum.NPS) return 0;
   return undefined;
 }
 function defaultMaximum(type: FormQuestionTypesEnum | undefined): number | undefined {
   if (type === FormQuestionTypesEnum.Point || type === FormQuestionTypesEnum.Rating) return 100;
-  if (type === FormQuestionTypesEnum.Point_NumericScale || type === FormQuestionTypesEnum.NPS) return 10;
+  if (type === FormQuestionTypesEnum.Point_NumericScale || type === FormQuestionTypesEnum.Rating) return 5;
+  if (type === FormQuestionTypesEnum.NPS) return 10;
   return undefined;
 }
 function positiveStep(value: unknown): number {

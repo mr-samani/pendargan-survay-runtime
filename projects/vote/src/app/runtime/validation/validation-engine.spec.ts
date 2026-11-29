@@ -47,6 +47,80 @@ describe('validateSurveyAnswers', () => {
     expect(result.questions.find((item) => item.questionId === 'optional')?.status).toBe('valid');
   });
 
+  it('validates Matrix container cells without requiring a synthetic parent answer', () => {
+    const base = definition();
+    const def: SurveyDefinition = {
+      ...base,
+      questions: [
+        {
+          id: 'matrix', source: { uniqueId: 'matrix-db' }, sourceId: 'matrix-db',
+          uniqueIdPerForm: 'matrix-fid', questionType: FormQuestionTypesEnum.Matrix_Dynamic,
+          isActive: true, isRequired: true, options: [], settings: null,
+        },
+        {
+          id: 'matrix-number', source: { uniqueId: 'matrix-number-db' }, sourceId: 'matrix-number-db',
+          uniqueIdPerForm: 'matrix-number-fid', parentUniqueId: 'matrix-db',
+          questionType: FormQuestionTypesEnum.Matrix_MultiNumeric, isActive: true, isRequired: true,
+          minimumAnswer: 1, maximumAnswer: 5, options: [], settings: null,
+        },
+        {
+          id: 'matrix-text', source: { uniqueId: 'matrix-text-db' }, sourceId: 'matrix-text-db',
+          uniqueIdPerForm: 'matrix-text-fid', parentUniqueId: 'matrix-db',
+          questionType: FormQuestionTypesEnum.Matrix_MultiShortText, isActive: true, isRequired: true,
+          options: [], settings: null,
+        },
+      ],
+    };
+    let state = createInitialAnswerState(def);
+    state = applyAnswerCommands(def, state, [
+      { type: 'set-value', instanceId: 'root', questionId: 'matrix-number', value: 8 },
+      { type: 'set-value', instanceId: 'root', questionId: 'matrix-text', value: 'ok' },
+    ]).state;
+    const matrixVisibility: SurveyVisibilityResult = {
+      surveyId: def.id,
+      questions: def.questions.map(question => ({
+        questionId: question.id, isVisible: true, options: [],
+      })),
+      sections: [], unhandledActions: [], diagnostics: [], isValid: true,
+    };
+    const invalid = validateSurveyAnswers(def, state, matrixVisibility, 'root');
+    expect(invalid.issues.map(item => item.code)).toContain('ANSWER_ABOVE_MAXIMUM');
+    expect(invalid.issues.some(item => item.questionId === 'matrix')).toBe(false);
+
+    state = applyAnswerCommands(def, state, [
+      { type: 'set-value', instanceId: 'root', questionId: 'matrix-number', value: 4 },
+    ]).state;
+    const valid = validateSurveyAnswers(def, state, matrixVisibility, 'root');
+    expect(valid.isValid).toBe(true);
+  });
+
+  it('uses archived default bounds for Point scales, NPS and Rating', () => {
+    const base = definition();
+    const def: SurveyDefinition = {
+      ...base,
+      questions: [
+        ...base.questions,
+        { id: 'scale', source: {}, questionType: FormQuestionTypesEnum.Point_NumericScale,
+          isActive: true, isRequired: true, options: [], settings: null },
+        { id: 'nps', source: {}, questionType: FormQuestionTypesEnum.NPS,
+          isActive: true, isRequired: true, options: [], settings: null },
+        { id: 'rating', source: {}, questionType: FormQuestionTypesEnum.Rating,
+          isActive: true, isRequired: true, options: [], settings: null },
+      ],
+    };
+    let state = createInitialAnswerState(def);
+    state = applyAnswerCommands(def, state, [
+      { type: 'set-value', instanceId: 'root', questionId: 'required', value: 'done' },
+      { type: 'set-value', instanceId: 'root', questionId: 'point', value: 2 },
+      { type: 'set-value', instanceId: 'root', questionId: 'scale', value: 6 },
+      { type: 'set-value', instanceId: 'root', questionId: 'nps', value: 0 },
+      { type: 'set-value', instanceId: 'root', questionId: 'rating', value: 5 },
+    ]).state;
+    const result = validateSurveyAnswers(def, state, visibility(def), 'root');
+    expect(result.issues.map(item => item.code)).toContain('ANSWER_ABOVE_MAXIMUM');
+    expect(result.issues.some(item => item.questionId === 'nps' || item.questionId === 'rating')).toBe(false);
+  });
+
   it('validates Point numeric bounds', () => {
     const def = definition();
     let state = createInitialAnswerState(def);

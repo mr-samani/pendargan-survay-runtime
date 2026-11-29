@@ -108,7 +108,10 @@ function validateQuestion(
   const issues: ValidationIssue[] = [];
   const answered = hasAnswer(answer);
 
-  if (question.isRequired && !answered) {
+  const isContainer = question.questionType === FormQuestionTypesEnum.Group ||
+    question.questionType === FormQuestionTypesEnum.Matrix ||
+    question.questionType === FormQuestionTypesEnum.Matrix_Dynamic;
+  if (question.isRequired && !answered && !isContainer) {
     issues.push({
       code: 'QUESTION_REQUIRED', severity: 'error', questionId: question.id,
       message: 'A response is required for this question.',
@@ -280,6 +283,13 @@ function finiteSetting(value: unknown): number | null {
 
 function isScalarQuestionType(type: FormQuestionTypesEnum | undefined): boolean {
   return type === FormQuestionTypesEnum.Point ||
+    type === FormQuestionTypesEnum.Point_NumericScale ||
+    type === FormQuestionTypesEnum.NPS ||
+    type === FormQuestionTypesEnum.Rating ||
+    type === FormQuestionTypesEnum.Matrix_MultiNumeric ||
+    type === FormQuestionTypesEnum.Matrix_MultiShortText ||
+    type === FormQuestionTypesEnum.Time ||
+    type === FormQuestionTypesEnum.PostalCode ||
     type === FormQuestionTypesEnum.Numeric ||
     type === FormQuestionTypesEnum.Date ||
     type === FormQuestionTypesEnum.Email ||
