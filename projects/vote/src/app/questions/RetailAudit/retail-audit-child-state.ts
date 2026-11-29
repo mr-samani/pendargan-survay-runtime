@@ -1,6 +1,7 @@
 import { FormQuestionTypesEnum } from '@service-proxies/models';
 import type { QuestionModel } from '../models/question';
 import type { AnswerValue } from '../../runtime/state/answer-state.types';
+import { validateScalarAnswer } from '../../runtime/validation/scalar-answer-rules';
 
 export interface RetailAuditChildOption {
   readonly id: string;
@@ -17,6 +18,7 @@ export interface RetailAuditChildNode {
   readonly minimumAnswer?: number;
   readonly maximumAnswer?: number;
   readonly decimalStep: number;
+  readonly settings: Readonly<Record<string, unknown>>;
   readonly isActive: boolean;
   readonly isVisible: boolean;
   readonly dontShow: boolean;
@@ -95,6 +97,7 @@ export function buildRetailAuditChildTree(
       minimumAnswer: toOptionalFiniteNumber(question.minimumAnswer) ?? defaultMinimum(question.questionType),
       maximumAnswer: toOptionalFiniteNumber(question.maximumAnswer) ?? defaultMaximum(question.questionType),
       decimalStep: positiveStep(question.decimalStep),
+      settings: Object.freeze({ ...(question.settings ?? {}) }),
       isActive: question.isActive !== false,
       isVisible,
       dontShow: prior?.['dontShow'] === true,
@@ -189,18 +192,26 @@ function isNodeValid(node: RetailAuditChildNode): boolean {
   if (!node.isActive || !node.isVisible || node.dontShow || node.endForm) return true;
   if (!node.questionChilds.every(isNodeValid)) return false;
   if (node.questionChilds.length > 0 || CONTAINER_TYPES.has(node.questionType as FormQuestionTypesEnum)) return true;
-  if (!node.isRequired) return true;
   if (isRetailAuditChildChoice(node)) {
-    return node.selectedOptionIds.some((id) => node.options.some((option) => option.id === id && option.visible));
+    const selectedAreValid = node.selectedOptionIds.every((id) =>
+      node.options.some((option) => option.id === id && option.visible));
+    return selectedAreValid && (!node.isRequired || node.selectedOptionIds.length > 0);
   }
-  if (isEmpty(node.answer)) return false;
-  if (isNumericAnswerType(node.questionType)) {
-    const value = Number(node.answer);
-    if (!Number.isFinite(value)) return false;
-    if (node.minimumAnswer !== undefined && value < node.minimumAnswer) return false;
-    if (node.maximumAnswer !== undefined && value > node.maximumAnswer) return false;
+  if (SCALAR_TYPES.has(node.questionType as FormQuestionTypesEnum)) {
+    const settings = node.settings;
+    return validateScalarAnswer(node.questionType, node.answer, {
+      required: node.isRequired,
+      minimum: node.minimumAnswer,
+      maximum: node.maximumAnswer,
+      pattern: typeof settings['maskRegEx'] === 'string' ? settings['maskRegEx'] : null,
+      isDecimal: settings['isDecimal'] === true,
+      maxDecimalDigit: typeof settings['maxDecimalDigit'] === 'number' ||
+        typeof settings['maxDecimalDigit'] === 'string' ? settings['maxDecimalDigit'] : null,
+      minimumDate: typeof settings['minDate'] === 'string' ? settings['minDate'] : null,
+      maximumDate: typeof settings['maxDate'] === 'string' ? settings['maxDate'] : null,
+    }) === null;
   }
-  return true;
+  return !node.isRequired || !isEmpty(node.answer);
 }
 function hasRequiredLeafQuestion(node: RetailAuditChildNode): boolean {
   if (!node.isActive || !node.isVisible || node.dontShow || node.endForm) return false;
