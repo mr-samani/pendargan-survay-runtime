@@ -8,6 +8,7 @@ export interface RetailAuditChildOption {
   readonly title: string;
   readonly visible: boolean;
   readonly imageUrl?: string;
+  readonly sourceId?: string;
 }
 export interface RetailAuditChildNode {
   readonly questionId: string;
@@ -111,6 +112,7 @@ export function buildRetailAuditChildTree(
         visible: projected(formulaProjection?.optionVisibility, option.uniqueIdPerForm, option.uniqueId) ?? (option.runtimeVisibility ?? (option.canShow !== false && option.dontShow !== true)),
         imageUrl: typeof option.settings?.['imageUrl'] === 'string' && option.settings['imageUrl'].trim()
           ? option.settings['imageUrl'] as string : undefined,
+        sourceId: option.uniqueId ?? undefined,
       })).filter((option) => option.id.length > 0)),
       questionChilds: Object.freeze(children),
     });
@@ -170,6 +172,7 @@ export function isRetailAuditRatingStepFilled(node: RetailAuditChildNode, step: 
 export function isRetailAuditChildEditorSupported(node: RetailAuditChildNode): boolean {
   return node.questionChilds.length > 0 || CONTAINER_TYPES.has(node.questionType as FormQuestionTypesEnum) ||
     CHOICE_TYPES.has(node.questionType as FormQuestionTypesEnum) ||
+    node.questionType === FormQuestionTypesEnum.SkuCount ||
     SCALAR_TYPES.has(node.questionType as FormQuestionTypesEnum);
 }
 export function isRetailAuditChildChoice(node: RetailAuditChildNode): boolean {
@@ -178,6 +181,61 @@ export function isRetailAuditChildChoice(node: RetailAuditChildNode): boolean {
 export function isRetailAuditChildMultiChoice(node: RetailAuditChildNode): boolean {
   return MULTI_CHOICE_TYPES.has(node.questionType as FormQuestionTypesEnum);
 }
+export interface RetailAuditSkuCountRow {
+  readonly identificationCode: string;
+  readonly ordering: number;
+  readonly questionOptionUniqueId: string;
+  readonly answerTitle: string;
+  readonly quantity: number;
+  readonly total: number | null;
+  readonly history: readonly number[];
+  readonly answerTitleLower: string;
+  readonly answerTitleLowerNoSpace: string;
+  readonly dynamicDataUniqueId: string;
+  readonly jsonValuesDictionary: Readonly<Record<string, unknown>>;
+  readonly questionChilds: readonly unknown[];
+  readonly retaliVariables: Readonly<Record<string, string>>;
+}
+
+export function isRetailAuditChildSkuCount(node: RetailAuditChildNode): boolean {
+  return node.questionType === FormQuestionTypesEnum.SkuCount;
+}
+
+/** Mirrors the archived SkuCount initialization without mutating the child definition. */
+export function getRetailAuditSkuCountRows(node: RetailAuditChildNode): readonly RetailAuditSkuCountRow[] {
+  if (Array.isArray(node.answer)) {
+    return node.answer.filter(isRecord).map((item) => item as unknown as RetailAuditSkuCountRow);
+  }
+  const advanced = node.settings['skuAdvanceButtons'] === true;
+  return Object.freeze(node.options.map((option) => Object.freeze({
+    identificationCode: option.sourceId ?? option.id,
+    ordering: 0,
+    questionOptionUniqueId: option.sourceId ?? option.id,
+    answerTitle: option.title,
+    quantity: 1,
+    total: advanced ? 0 : null,
+    history: Object.freeze([]),
+    answerTitleLower: '',
+    answerTitleLowerNoSpace: '',
+    dynamicDataUniqueId: '',
+    jsonValuesDictionary: Object.freeze({}),
+    questionChilds: Object.freeze([]),
+    retaliVariables: Object.freeze({}),
+  })));
+}
+
+export function updateRetailAuditSkuCountRows(
+  node: RetailAuditChildNode,
+  optionId: string,
+  total: number | null,
+): readonly RetailAuditSkuCountRow[] {
+  return Object.freeze(getRetailAuditSkuCountRows(node).map((row) =>
+    row.questionOptionUniqueId === optionId
+      ? Object.freeze({ ...row, total })
+      : row,
+  ));
+}
+
 export function isRetailAuditChildPriority(node: RetailAuditChildNode): boolean {
   return node.questionType === FormQuestionTypesEnum.HasPriority;
 }
@@ -207,6 +265,16 @@ function isNodeValid(node: RetailAuditChildNode): boolean {
   if (!node.isActive || !node.isVisible || node.dontShow || node.endForm) return true;
   if (!node.questionChilds.every(isNodeValid)) return false;
   if (node.questionChilds.length > 0 || CONTAINER_TYPES.has(node.questionType as FormQuestionTypesEnum)) return true;
+  if (node.questionType === FormQuestionTypesEnum.SkuCount) {
+    if (!node.isRequired) return true;
+    const rows = Array.isArray(node.answer) ? node.answer.filter(isRecord) : [];
+    return rows.length > 0 && rows.every((row) => {
+      const value = row['total'];
+      if (value === null || value === undefined || value === '') return false;
+      const numeric = Number(value);
+      return Number.isFinite(numeric) && numeric >= 0;
+    });
+  }
   if (isRetailAuditChildChoice(node)) {
     const selectedAreValid = node.selectedOptionIds.every((id) =>
       node.options.some((option) => option.id === id && option.visible));

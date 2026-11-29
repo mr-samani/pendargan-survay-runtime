@@ -15,6 +15,7 @@ import { DynamicDataRefreshCoordinator } from '../../runtime/data/dynamic-data-r
 import {
   buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildChoice,
   isRetailAuditChildEditorSupported, isRetailAuditChildInputType, isRetailAuditChildLongText,
+  isRetailAuditChildSkuCount, getRetailAuditSkuCountRows, updateRetailAuditSkuCountRows,
   isRetailAuditChildMultiChoice, isRetailAuditChildPriority, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
   type RetailAuditChildNode,
   type RetailAuditChildFormulaProjection,
@@ -197,6 +198,14 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     this.updateDraft(questionId, selected.join(','), selected);
   }
   isLongText(node: RetailAuditChildNode): boolean { return isRetailAuditChildLongText(node); }
+  isSkuCount(node: RetailAuditChildNode): boolean { return isRetailAuditChildSkuCount(node); }
+  skuCountRows(node: RetailAuditChildNode) { return getRetailAuditSkuCountRows(node); }
+  updateSkuCountTotal(questionId: string, optionId: string, raw: string): void {
+    const node = this.editorRows().find((row) => row.node.questionId === questionId)?.node;
+    if (!node) return;
+    const total = raw.trim() === '' ? null : Number.isFinite(Number(raw)) ? Number(raw) : null;
+    this.updateDraft(questionId, updateRetailAuditSkuCountRows(node, optionId, total) as unknown as AnswerValue, []);
+  }
   isRetailAuditEditorSupported(node: RetailAuditChildNode): boolean { return isRetailAuditChildEditorSupported(node); }
   inputType(node: RetailAuditChildNode): string { return isRetailAuditChildInputType(node); }
   isPointSlider(node: RetailAuditChildNode): boolean {

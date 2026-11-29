@@ -71,6 +71,17 @@
           </label>
           @if (isContainer(row.node)) {
             <small class="container-hint">{{ 'Group' | translate }}</small>
+          } @else if (isSkuCount(row.node)) {
+            <div class="sku-count-child">
+              @for (sku of skuCountRows(row.node); track sku.questionOptionUniqueId) {
+                <label class="sku-count-row">
+                  <span>{{ sku.answerTitle }}</span>
+                  <input type="number" min="0" step="any" inputmode="decimal"
+                    [value]="sku.total ?? ''" [disabled]="disabled()"
+                    (input)="updateSkuCountTotal(row.node.questionId, sku.questionOptionUniqueId, $any($event.target).value)" />
+                </label>
+              }
+            </div>
           } @else if (isPriority(row.node)) {
             <div class="child-options priority-options">
               @for (option of row.node.options; track option.id) {
