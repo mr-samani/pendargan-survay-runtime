@@ -59,6 +59,7 @@ import { ExpressionTrackingService } from '../runtime/submission/expression-trac
 import { buildExpressionTrackingPayload } from '../runtime/submission/expression-tracking-payload';
 import { formatRuntimeSubmissionError } from '../runtime/submission/runtime-submission-error';
 import { interpolateSubmitRedirectTemplate } from './submit-result-redirect';
+import { markPollParticipation } from '../runtime/submission/poll-participation-marker';
 import type { QuestionModel } from '../questions/models/question';
 
 @Component({
@@ -298,12 +299,18 @@ export class VoteComponent implements OnInit, OnDestroy {
     };
     const trackingHooks: RuntimeSubmissionHooks = {
       ...hooks,
+      onTemporarySaved: (response) => {
+        this.restartVoiceRecordingAfterTemporarySave();
+        hooks.onTemporarySaved?.(response);
+      },
       onSuccess: (response) => {
+        this.markPollParticipation();
         this.trackSubmittedExpressions(response);
         this.navigateToSubmissionResult(response);
         hooks.onSuccess?.(response);
       },
       onPartialSuccess: (questionId, response) => {
+        this.markPollParticipation();
         this.trackSubmittedExpressions(response);
         hooks.onPartialSuccess?.(questionId, response);
       },
@@ -325,6 +332,27 @@ export class VoteComponent implements OnInit, OnDestroy {
     );
   }
 
+
+  /** Legacy once-per-browser marker; backend acceptance remains authoritative. */
+  private markPollParticipation(): void {
+    if (this.isPaymentPreviewMode()) return;
+    try {
+      markPollParticipation(this.document.defaultView?.localStorage, this.vote.pollUniqueId);
+    } catch {
+      // Accessing localStorage itself can throw in restricted browser contexts.
+    }
+  }
+
+  /** Legacy temporary saves resume voice capture after the durable save succeeds. */
+  private restartVoiceRecordingAfterTemporarySave(): void {
+    if (!this.vote.pollData?.isRecordingEnable || this.isPaymentPreviewMode() || !this.voiceRecorder) return;
+    void this.voiceRecorder.start().then((started) => {
+      if (!started) console.warn('[Survey runtime] Voice recording could not be resumed after temporary save.');
+      this.voiceRecordingRevision.update((revision) => revision + 1);
+    }).catch((error) => {
+      console.warn('[Survey runtime] Voice recording resume failed after temporary save:', error);
+    });
+  }
 
   private navigateToSubmissionResult(response: RuntimeSubmissionApiResponse): void {
     if (this.isPaymentPreviewMode()) return;
