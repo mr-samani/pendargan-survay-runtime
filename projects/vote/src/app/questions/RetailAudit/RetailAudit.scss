@@ -55,3 +55,7 @@
   color: white;
 }
 .scale-options button:disabled, .rating-options button:disabled { opacity: .55; cursor: not-allowed; }
+
+.priority-options .priority-choice { display: flex; align-items: center; gap: .5rem; }
+.priority-options .priority-choice > label { display: flex; align-items: center; gap: .5rem; flex: 1; }
+.priority-options .priority-choice > button { min-width: 2rem; }

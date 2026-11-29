@@ -166,6 +166,9 @@ export function isRetailAuditChildChoice(node: RetailAuditChildNode): boolean {
 export function isRetailAuditChildMultiChoice(node: RetailAuditChildNode): boolean {
   return MULTI_CHOICE_TYPES.has(node.questionType as FormQuestionTypesEnum);
 }
+export function isRetailAuditChildPriority(node: RetailAuditChildNode): boolean {
+  return node.questionType === FormQuestionTypesEnum.HasPriority;
+}
 export function isRetailAuditChildLongText(node: RetailAuditChildNode): boolean {
   return node.questionType === FormQuestionTypesEnum.LongText;
 }
@@ -195,7 +198,9 @@ function isNodeValid(node: RetailAuditChildNode): boolean {
   if (isRetailAuditChildChoice(node)) {
     const selectedAreValid = node.selectedOptionIds.every((id) =>
       node.options.some((option) => option.id === id && option.visible));
-    return selectedAreValid && (!node.isRequired || node.selectedOptionIds.length > 0);
+    const priorityWithinMaximum = node.questionType !== FormQuestionTypesEnum.HasPriority ||
+      node.selectedOptionIds.length <= (node.maximumAnswer ?? node.options.length);
+    return selectedAreValid && priorityWithinMaximum && (!node.isRequired || node.selectedOptionIds.length > 0);
   }
   if (SCALAR_TYPES.has(node.questionType as FormQuestionTypesEnum)) {
     const settings = node.settings;
@@ -230,7 +235,18 @@ function readSelectedOptions(
     return saved['selectedOptionIds'].filter((id): id is string => typeof id === 'string');
   }
   if (typeof answer !== 'string') return [];
-  const ids = new Set(answer.split(/،|,/).map((id) => id.trim()).filter(Boolean));
+  const answerIds = answer.split(/،|,/).map((id) => id.trim()).filter(Boolean);
+  if (question.questionType === FormQuestionTypesEnum.HasPriority) {
+    const canonicalById = new Map<string, string>();
+    for (const option of question.questionOptions ?? []) {
+      const canonical = option.uniqueIdPerForm ?? option.uniqueId ?? '';
+      if (!canonical) continue;
+      if (option.uniqueId) canonicalById.set(option.uniqueId, canonical);
+      if (option.uniqueIdPerForm) canonicalById.set(option.uniqueIdPerForm, canonical);
+    }
+    return answerIds.map((id) => canonicalById.get(id)).filter((id): id is string => !!id);
+  }
+  const ids = new Set(answerIds);
   return (question.questionOptions ?? [])
     .filter((option) => ids.has(option.uniqueId ?? '') || ids.has(option.uniqueIdPerForm ?? ''))
     .map((option) => option.uniqueIdPerForm ?? option.uniqueId ?? '').filter(Boolean);

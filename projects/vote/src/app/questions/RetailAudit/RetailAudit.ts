@@ -15,7 +15,7 @@ import { DynamicDataRefreshCoordinator } from '../../runtime/data/dynamic-data-r
 import {
   buildRetailAuditChildTree, flattenRetailAuditChildRows, isRetailAuditChildChoice,
   isRetailAuditChildEditorSupported, isRetailAuditChildInputType, isRetailAuditChildLongText,
-  isRetailAuditChildMultiChoice, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
+  isRetailAuditChildMultiChoice, isRetailAuditChildPriority, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
   type RetailAuditChildNode,
   type RetailAuditChildFormulaProjection,
 } from './retail-audit-child-state';
@@ -169,6 +169,33 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   }
   isChoice(node: RetailAuditChildNode): boolean { return isRetailAuditChildChoice(node); }
   isMultiChoice(node: RetailAuditChildNode): boolean { return isRetailAuditChildMultiChoice(node); }
+  isPriority(node: RetailAuditChildNode): boolean { return isRetailAuditChildPriority(node); }
+  priorityIndex(node: RetailAuditChildNode, optionId: string): number {
+    return node.selectedOptionIds.indexOf(optionId);
+  }
+  togglePriorityOption(questionId: string, optionId: string, checked: boolean): void {
+    const node = this.editorRows().find((row) => row.node.questionId === questionId)?.node;
+    if (!node) return;
+    const selected = [...node.selectedOptionIds];
+    const existing = selected.indexOf(optionId);
+    if (checked && existing < 0) {
+      if (selected.length >= (node.maximumAnswer ?? node.options.length)) return;
+      selected.push(optionId);
+    } else if (!checked && existing >= 0) {
+      selected.splice(existing, 1);
+    }
+    this.updateDraft(questionId, selected.join(','), selected);
+  }
+  movePriorityOption(questionId: string, optionId: string, offset: -1 | 1): void {
+    const node = this.editorRows().find((row) => row.node.questionId === questionId)?.node;
+    if (!node) return;
+    const selected = [...node.selectedOptionIds];
+    const index = selected.indexOf(optionId);
+    const target = index + offset;
+    if (index < 0 || target < 0 || target >= selected.length) return;
+    [selected[index], selected[target]] = [selected[target], selected[index]];
+    this.updateDraft(questionId, selected.join(','), selected);
+  }
   isLongText(node: RetailAuditChildNode): boolean { return isRetailAuditChildLongText(node); }
   isRetailAuditEditorSupported(node: RetailAuditChildNode): boolean { return isRetailAuditChildEditorSupported(node); }
   inputType(node: RetailAuditChildNode): string { return isRetailAuditChildInputType(node); }
