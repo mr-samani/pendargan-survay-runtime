@@ -14,6 +14,7 @@ import { FormulaEngineService } from 'ngx-exp-parser';
 import type { ExpressionModel } from '../models/Expression';
 import type { SurveyDefinition } from '../../runtime/definition/definition.types';
 import type { SurveyFormulaEvaluationContext } from '../../runtime/session/concrete-runtime-projector';
+import type { RetailAuditFormulaContextBase } from '../../runtime/session/retail-audit-product-formula-context';
 import type { SurveyFullEvaluationResult } from '../../runtime/definition/full-evaluator';
 import { getQuestionAnswer } from '../../runtime/state/answer-state.reducer';
 import { resolveLegacyGlobalVariableText } from '../../runtime/session/legacy-global-variable-text';
