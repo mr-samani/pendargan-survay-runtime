@@ -236,7 +236,7 @@ function isNumericAnswerType(type: FormQuestionTypesEnum | undefined): boolean {
     type === FormQuestionTypesEnum.Rating || type === FormQuestionTypesEnum.Matrix_MultiNumeric;
 }
 function defaultMinimum(type: FormQuestionTypesEnum | undefined): number | undefined {
-  if (type === FormQuestionTypesEnum.Point || type === FormQuestionTypesEnum.NPS) return 0;
+  if (type === FormQuestionTypesEnum.Point) return 0;
   if (type === FormQuestionTypesEnum.Point_NumericScale || type === FormQuestionTypesEnum.Rating) return 1;
   if (type === FormQuestionTypesEnum.NPS) return 0;
   return undefined;
