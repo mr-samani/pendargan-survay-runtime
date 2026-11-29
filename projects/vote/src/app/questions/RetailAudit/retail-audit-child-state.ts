@@ -26,6 +26,7 @@ export interface RetailAuditChildNode {
   readonly options: readonly RetailAuditChildOption[];
   readonly questionChilds: readonly RetailAuditChildNode[];
 }
+export interface RetailAuditChildFormulaProjection { readonly questionVisibility?: Readonly<Record<string, boolean>>; readonly optionVisibility?: Readonly<Record<string, boolean>>; readonly questionTitles?: Readonly<Record<string, string>>; readonly optionTitles?: Readonly<Record<string, string>>; }
 export interface RetailAuditChildRow {
   readonly node: RetailAuditChildNode;
   readonly depth: number;
@@ -58,6 +59,7 @@ export function buildRetailAuditChildTree(
   parent: QuestionModel,
   allQuestions: readonly QuestionModel[],
   saved: readonly unknown[] = [],
+  formulaProjection?: RetailAuditChildFormulaProjection,
 ): readonly RetailAuditChildNode[] {
   const parentRefs = new Set([parent.uniqueId, parent.uniqueIdPerForm].filter(isString));
   const build = (
@@ -81,12 +83,13 @@ export function buildRetailAuditChildTree(
           .filter((item): item is RetailAuditChildNode => item !== undefined)
       : [];
     const runtimeVisibility = question.runtimeVisibility?.();
-    const isVisible = runtimeVisibility === undefined ? (question.canShow?.() ?? true) === true : runtimeVisibility;
+    const formulaVisible = projected(formulaProjection?.questionVisibility, question.uniqueIdPerForm, question.uniqueId);
+    const isVisible = formulaVisible ?? (runtimeVisibility === undefined ? (question.canShow?.() ?? true) === true : runtimeVisibility);
     return Object.freeze({
       questionId: id,
       sourceId: question.uniqueId ?? undefined,
       parentUniqueId: question.parentUniqueId,
-      title: question.effectiveTitle?.() ?? question.title ?? '',
+      title: projectedText(formulaProjection?.questionTitles, question.uniqueIdPerForm, question.uniqueId) ?? question.effectiveTitle?.() ?? question.title ?? '',
       questionType: question.questionType,
       isRequired: question.isRequired === true,
       minimumAnswer: toOptionalFiniteNumber(question.minimumAnswer) ?? defaultMinimum(question.questionType),
@@ -100,8 +103,8 @@ export function buildRetailAuditChildTree(
       selectedOptionIds: Object.freeze(readSelectedOptions(prior, rawAnswer, question)),
       options: Object.freeze((question.questionOptions ?? []).map((option) => Object.freeze({
         id: option.uniqueIdPerForm ?? option.uniqueId ?? '',
-        title: option.title ?? '',
-        visible: option.runtimeVisibility ?? (option.canShow !== false && option.dontShow !== true),
+        title: projectedText(formulaProjection?.optionTitles, option.uniqueIdPerForm, option.uniqueId) ?? option.title ?? '',
+        visible: projected(formulaProjection?.optionVisibility, option.uniqueIdPerForm, option.uniqueId) ?? (option.runtimeVisibility ?? (option.canShow !== false && option.dontShow !== true)),
       })).filter((option) => option.id.length > 0)),
       questionChilds: Object.freeze(children),
     });
@@ -226,6 +229,8 @@ function matchesQuestion(saved: Record<string, unknown>, question: QuestionModel
   const id = saved['questionId'] ?? saved['uniqueIdPerForm'] ?? saved['uniqueId'];
   return id === question.uniqueId || id === question.uniqueIdPerForm;
 }
+function projected(source: Readonly<Record<string, boolean>> | undefined, ...keys: (string | undefined)[]): boolean | undefined { for (const key of keys) if (key && Object.prototype.hasOwnProperty.call(source ?? {}, key)) return source![key]; return undefined; }
+function projectedText(source: Readonly<Record<string, string>> | undefined, ...keys: (string | undefined)[]): string | undefined { for (const key of keys) if (key && Object.prototype.hasOwnProperty.call(source ?? {}, key)) return source![key]; return undefined; }
 function isNumericAnswerType(type: FormQuestionTypesEnum | undefined): boolean {
   return type === FormQuestionTypesEnum.Numeric || type === FormQuestionTypesEnum.Point ||
     type === FormQuestionTypesEnum.Point_NumericScale || type === FormQuestionTypesEnum.NPS ||

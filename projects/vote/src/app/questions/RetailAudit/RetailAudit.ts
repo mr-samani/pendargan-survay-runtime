@@ -14,6 +14,7 @@ import {
   isRetailAuditChildEditorSupported, isRetailAuditChildInputType, isRetailAuditChildLongText,
   isRetailAuditChildMultiChoice, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
   type RetailAuditChildNode,
+  type RetailAuditChildFormulaProjection,
 } from './retail-audit-child-state';
 
 type RetailAuditQuestionModel = QuestionModel & {
@@ -66,7 +67,9 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
       this.controller.refreshFilter(fieldFilter);
     }
     if (activeEditor && this.editorDraftValue) {
-      this.editorDraftValue = buildRetailAuditChildTree(question, this.vote.questions, this.editorDraftValue);
+      const product = this.snapshot()?.selectedRetailAuditItems.find(item => item.retailAuditItemId === activeEditor.itemId);
+      const formula = product ? this.projectProductFormula(question, product, this.editorDraftValue) : undefined;
+      this.editorDraftValue = buildRetailAuditChildTree(question, this.vote.questions, this.editorDraftValue, formula);
       this.editorDraft.set(this.editorDraftValue);
     }
   }, { injector: this.injector });
@@ -100,7 +103,9 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   }
   openEditor(item: RetailAuditItemState): void {
     if (this.disabled()) return;
-    const children = buildRetailAuditChildTree(this.question(), this.vote.questions, item.questionChilds);
+    const question = this.question();
+    const formula = this.projectProductFormula(question, item, item.questionChilds);
+    const children = buildRetailAuditChildTree(question, this.vote.questions, item.questionChilds, formula);
     this.activeEditor.set({ itemId: item.retailAuditItemId, title: item.answerTitle ?? '' });
     this.editorDraftValue = children;
     this.editorDraft.set(children);
@@ -203,10 +208,18 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   private updateDraft(questionId: string, answer: AnswerValue, selectedOptionIds: readonly string[]): void {
     const draft = this.editorDraftValue;
     if (draft) {
-      this.editorDraftValue = updateRetailAuditChildAnswer(draft, questionId, answer, selectedOptionIds);
+      const updated = updateRetailAuditChildAnswer(draft, questionId, answer, selectedOptionIds);
+      const editor = this.activeEditor();
+      const product = editor ? this.snapshot()?.selectedRetailAuditItems.find(item => item.retailAuditItemId === editor.itemId) : undefined;
+      const formula = product ? this.projectProductFormula(this.question(), product, updated) : undefined;
+      this.editorDraftValue = buildRetailAuditChildTree(this.question(), this.vote.questions, updated, formula);
       this.editorDraft.set(this.editorDraftValue);
     }
   }
+  private projectProductFormula(question: QuestionModel, product: RetailAuditItemState, children: readonly unknown[]): RetailAuditChildFormulaProjection | undefined {
+    return this.vote.projectRetailAuditProductFormula(question.uniqueIdPerForm ?? question.uniqueId ?? '', product, children as readonly import('../../runtime/session/retail-audit-product-formula-context').RetailAuditFormulaChildAnswer[]);
+  }
+
   private bindController(question: QuestionModel, instanceId: string): void {
     this.snapshotSubscription?.unsubscribe();
     this.snapshot.set(null);

@@ -42,9 +42,8 @@ export interface SurveyFormulaScope {
     readonly iterationIndex?: number;
     readonly backendLoopNumber?: number;
   };
-  readonly loop: {
-    readonly variables: Readonly<Record<string, string>>;
-  };
+  readonly loop: { readonly variables: Readonly<Record<string, string>> };
+  readonly retailAudit?: { readonly parentQuestionId: string; readonly recordId: string | number; readonly fields: Readonly<Record<string, string | number | boolean | null>> };
   readonly answers: {
     readonly byQuestionId: Readonly<Record<string, SurveyFormulaAnswerValue>>;
     readonly byQuestionUniqueIdPerForm: Readonly<Record<string, SurveyFormulaAnswerValue>>;
@@ -107,9 +106,8 @@ export function createSurveyFormulaScope(
       iterationIndex: loop?.iterationIndex,
       backendLoopNumber: loop?.backendLoopNumber,
     },
-    loop: {
-      variables: cloneStringRecord(context.loopVariables),
-    },
+    loop: { variables: cloneStringRecord(context.loopVariables) },
+    retailAudit: context.retailAuditProduct ? { ...context.retailAuditProduct, fields: Object.freeze({ ...context.retailAuditProduct.fields }) } : undefined,
     answers: {
       byQuestionId,
       byQuestionUniqueIdPerForm,

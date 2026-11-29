@@ -32,6 +32,7 @@ export interface SurveyFormulaEvaluationContext {
   readonly instanceId: string;
   readonly loopVariables: Readonly<Record<string, string>>;
   readonly executionPlan?: LegacyQuestionExecutionPlan;
+  readonly retailAuditProduct?: { readonly parentQuestionId: string; readonly recordId: string | number; readonly fields: Readonly<Record<string, string | number | boolean | null>> };
 }
 export type SurveyFormulaEvaluator = (context: SurveyFormulaEvaluationContext) => SurveyFullEvaluationResult;
 export type SurveyFormulaScopeFactory = (context: SurveyFormulaEvaluationContext) => object;

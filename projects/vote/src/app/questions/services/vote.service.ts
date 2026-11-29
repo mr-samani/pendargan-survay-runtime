@@ -13,6 +13,7 @@ import {
 import { FormulaEngineService } from 'ngx-exp-parser';
 import type { ExpressionModel } from '../models/Expression';
 import type { SurveyDefinition } from '../../runtime/definition/definition.types';
+import type { RetailAuditFormulaChildAnswer, RetailAuditFormulaProduct, RetailAuditProductFormulaProjection } from '../../runtime/session/retail-audit-product-formula-context';
 import { getQuestionAnswer } from '../../runtime/state/answer-state.reducer';
 import { resolveLegacyGlobalVariableText } from '../../runtime/session/legacy-global-variable-text';
 import { resolveEndedQuestionIds } from '../../runtime/submission/end-form-projection';
@@ -39,6 +40,9 @@ export class VoteService {
   readonly engine = inject(FormulaEngineService);
   formGuid = '';
   questions: QuestionModel[] = [];
+  private retailAuditFormulaProjector?: (parentRef: string, product: RetailAuditFormulaProduct, children: readonly RetailAuditFormulaChildAnswer[]) => RetailAuditProductFormulaProjection | undefined;
+  setRetailAuditProductFormulaProjector(projector: ((parentRef: string, product: RetailAuditFormulaProduct, children: readonly RetailAuditFormulaChildAnswer[]) => RetailAuditProductFormulaProjection | undefined) | undefined): void { this.retailAuditFormulaProjector = projector; }
+  projectRetailAuditProductFormula(parentRef: string, product: RetailAuditFormulaProduct, children: readonly RetailAuditFormulaChildAnswer[]): RetailAuditProductFormulaProjection | undefined { return this.retailAuditFormulaProjector?.(parentRef, product, children); }
 
   /** Runtime side effects are retained independently for every loop answer instance. */
   private readonly runtimeEffectsByInstance = signal<QuestionRuntimeEffectsByInstance>(Object.freeze({}));
