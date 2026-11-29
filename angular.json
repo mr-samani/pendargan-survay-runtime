@@ -24,14 +24,13 @@
             "tsConfig": "projects/vote/tsconfig.app.json",
             "inlineStyleLanguage": "scss",
             "assets": [
+              "projects/vote/assets",
               {
                 "glob": "**/*",
                 "input": "projects/vote/public"
               }
             ],
-            "styles": [
-              "projects/vote/src/styles.scss"
-            ]
+            "styles": ["projects/vote/src/styles.scss"]
           },
           "configurations": {
             "production": {

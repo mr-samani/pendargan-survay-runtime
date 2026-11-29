@@ -40,8 +40,8 @@ export function formatLegacyGlobalVariableDisplayValue(
   const value = typeof rawValue === 'string' ? rawValue.replace(/undefined/g, '') : rawValue;
   const empty = value === null || value === undefined || value === '';
   const text = empty ? '' : String(value);
-  const noImage = 'assets/images/no-image.png';
-  const avatar = 'assets/images/avatar.jpg';
+  const noImage = 'images/no-image.png';
+  const avatar = 'images/avatar.jpg';
 
   try {
     switch (type) {

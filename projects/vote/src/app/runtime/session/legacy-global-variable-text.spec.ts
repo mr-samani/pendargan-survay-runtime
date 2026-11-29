@@ -31,12 +31,12 @@ describe('legacy global-variable text projection', () => {
     expect(formatLegacyGlobalVariableDisplayValue(FormGlobalVariableTypeEnum.ImageString, 'abc'))
       .toBe('data:image/png;base64,abc');
     expect(formatLegacyGlobalVariableDisplayValue(FormGlobalVariableTypeEnum.ImageString, ''))
-      .toBe('assets/images/no-image.png');
+      .toBe('images/no-image.png');
     expect(formatLegacyGlobalVariableDisplayValue(FormGlobalVariableTypeEnum.ImageFile, '["file-guid"]', {
       fileServerUrl: 'https://files.example.test',
     })).toBe('https://files.example.test/file-guid');
     expect(formatLegacyGlobalVariableDisplayValue(FormGlobalVariableTypeEnum.ImageFile, '[]'))
-      .toBe('assets/images/no-image.png');
+      .toBe('images/no-image.png');
     expect(formatLegacyGlobalVariableDisplayValue(FormGlobalVariableTypeEnum.OtherFile, 'https://files.test/a.pdf'))
       .toBe('https://files.test/a.pdf');
   });
@@ -47,7 +47,7 @@ describe('legacy global-variable text projection', () => {
       tenantId: 42,
     })).toBe('https://api.example.test/profile?TenantId=42&ProfilePictureId=profile-id');
     expect(formatLegacyGlobalVariableDisplayValue(FormGlobalVariableTypeEnum.ImageProfileFile, null))
-      .toBe('assets/images/avatar.jpg');
+      .toBe('images/avatar.jpg');
     expect(formatLegacyGlobalVariableDisplayValue(FormGlobalVariableTypeEnum.ImageFile, '{bad json'))
       .toBe('');
   });
