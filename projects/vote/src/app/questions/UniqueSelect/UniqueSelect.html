@@ -18,7 +18,7 @@
         [disabled]="a.disabled || disabled()"
       />
       <span class="box"></span>
-      <span [innerHtml]="a.title | safeHtml"></span>
+      <span [innerHtml]="a.effectiveTitle() | safeHtml"></span>
       @if (a.settings?.['imageUrl']) {
         <img class="option-image" [src]="a.settings?.['imageUrl']" alt="" loading="lazy" />
       }

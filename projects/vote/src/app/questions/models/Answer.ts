@@ -17,6 +17,14 @@ export class AnswerModel extends GetQuestionOptionDto {
   /** درصد باقی مانده در سهمیه */
   remainedPercent!: number | undefined;
   remainedCount!: number | undefined;
+  /** Formula-driven option title kept outside the API definition snapshot. */
+  readonly runtimeTitle = signal<string | undefined>(undefined);
+  readonly effectiveTitle = computed(() => this.runtimeTitle() ?? this.title ?? '');
+
+  setRuntimeTitle(value: string | null | undefined): void {
+    const next = value ?? undefined;
+    if (!Object.is(this.runtimeTitle(), next)) this.runtimeTitle.set(next);
+  }
 
   /**
    * uniqueIdPerForm without dash
@@ -43,6 +51,7 @@ export class AnswerModel extends GetQuestionOptionDto {
       }
     }
 
+    this.originalTitle ??= this.title ?? '';
     this.rowNumber ??= 0;
     this.fid = this.uniqueIdPerForm?.replace(/-/g, '') ?? '';
   }

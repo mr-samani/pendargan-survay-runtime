@@ -275,6 +275,20 @@ export class VoteService {
         question.description, definition.globalVariables, valuesById, options,
       );
       this.updateRuntimeQuestionText(questionId, title, description);
+
+      const model = this.questions.find((item) =>
+        item.uniqueIdPerForm === question.uniqueIdPerForm || item.uniqueId === question.sourceId,
+      );
+      for (const option of question.options) {
+        const optionModel = model?.questionOptions.find((item) =>
+          item.uniqueIdPerForm === option.uniqueIdPerForm || item.uniqueId === option.sourceId,
+        );
+        if (!optionModel) continue;
+        const optionTitle = resolveLegacyGlobalVariableText(
+          option.title, definition.globalVariables, valuesById, options,
+        );
+        optionModel.setRuntimeTitle(optionTitle);
+      }
     }
   }
 
