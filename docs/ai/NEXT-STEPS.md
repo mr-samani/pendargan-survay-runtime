@@ -31,5 +31,5 @@ The normal production build, Vitest suite and existing runtime profile benchmark
 
 ## Latest verified CI
 
-[GitHub Actions run 46253014987](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/46253014987): production build, test verification, small/medium/large runtime profiles and bundle-attribution artifact upload passed after PollQuota projection, canonical deselection and reactive option-title interpolation. Verification totals: 83 test files, 549 tests passed, 1 skipped.
+[GitHub Actions run 46253205649](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/46253205649): production build, test verification, small/medium/large runtime profiles and bundle-attribution artifact upload passed after PollQuota projection, canonical deselection and reactive option-title interpolation. Verification totals: 83 test files, 549 tests passed, 1 skipped.
 

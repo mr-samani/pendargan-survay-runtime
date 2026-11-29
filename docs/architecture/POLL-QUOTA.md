@@ -24,6 +24,6 @@ The archived implementation is in `PREVIUOS_SOURCE/app/vote/services/logic.servi
 
 ## Verification and limits
 
-The focused suite covers maximum reached/deselection, false-result reset, invalid formula results and minimum remaining-count aggregation. CI run [46253014987](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/46253014987) passed the production build and all 548 tests (82 files, one skipped).
+The focused suite covers maximum reached/deselection, false-result reset, invalid formula results and minimum remaining-count aggregation. CI run [46253205649](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/46253205649) passed the production build and all 549 tests (83 files, one skipped).
 
 Live backend quota round trips and any quota behavior not represented by the archived client contract still require backend fixtures; this document does not claim that those external checks have been performed.
