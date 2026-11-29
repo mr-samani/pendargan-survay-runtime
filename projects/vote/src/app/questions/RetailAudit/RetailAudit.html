@@ -141,6 +141,12 @@
                 @if (option.visible) { <option [value]="option.id">{{ option.title }}</option> }
               }
             </select>
+          } @else if (isLocation(row.node)) {
+            <input [id]="'retail-child-' + row.node.questionId" type="text"
+              inputmode="decimal" autocomplete="off"
+              placeholder="latitude,longitude,zoom"
+              [value]="row.node.answer ?? ''" [disabled]="disabled()"
+              (input)="updateText(row.node.questionId, $any($event.target).value)" />
           } @else if (isLongText(row.node)) {
             <textarea [id]="'retail-child-' + row.node.questionId" [value]="row.node.answer ?? ''"
               [disabled]="disabled()" (input)="updateText(row.node.questionId, $any($event.target).value)"></textarea>
