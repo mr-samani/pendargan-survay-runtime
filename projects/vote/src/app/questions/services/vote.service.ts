@@ -41,6 +41,11 @@ import {
 export class VoteService {
   readonly engine = inject(FormulaEngineService);
   formGuid = '';
+  pollUniqueId = '';
+  formUniqueId = '';
+  tenantId?: number;
+  identificationCode?: number;
+  voterSequentialUniqueId?: string;
   questions: QuestionModel[] = [];
   retailAuditFormulaContextFactory?: () => RetailAuditFormulaContextBase | undefined;
   retailAuditFormulaEvaluator?: (context: SurveyFormulaEvaluationContext) => SurveyFullEvaluationResult;
@@ -76,6 +81,9 @@ export class VoteService {
 
   async handleFormDetailsData(resp: GetAllFormDetailForViewOutputDto) {
     this.formGuid = resp.formGuid ?? '';
+    this.pollUniqueId = resp.poll?.uniqueId ?? '';
+    this.formUniqueId = resp.poll?.formUniqueId ?? '';
+    this.tenantId = resp.poll?.tenantId;
     this.runtimeEffectsByInstance.set(Object.freeze({}));
     this.paymentQuestionLocks.clear();
     this.activeRuntimeAnswerInstanceId.set('root');

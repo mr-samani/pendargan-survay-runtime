@@ -6,3 +6,5 @@ export * from './retail-audit-restorer';
 export * from './survey-runtime-submission';
 export * from './runtime-submission-coordinator';
 export * from './runtime-submission-coordinator';
+export * from './expression-tracking-payload';
+export * from './expression-tracking.service';

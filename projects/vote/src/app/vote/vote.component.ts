@@ -53,6 +53,8 @@ import { PaymentQuestionApiAdapter } from '../runtime/payment/payment-question-a
 import { PaymentQuestionRuntime, PollPaymentTransactionStatus, type PaymentGateway, type PaymentQuestionSnapshot } from '../runtime/payment/payment-question-runtime';
 import { PAYMENT_SIGNALR_CONNECTOR, PAYMENT_SIGNALR_EVENT, parsePaymentSignalRStatusEvent, type PaymentSignalRConnection } from '../runtime/payment/payment-signalr-connector';
 import { AppConsts } from '../../core/models/app-consts';
+import { ExpressionTrackingService } from '../runtime/submission/expression-tracking.service';
+import { buildExpressionTrackingPayload } from '../runtime/submission/expression-tracking-payload';
 import type { QuestionModel } from '../questions/models/question';
 
 @Component({
@@ -66,6 +68,7 @@ export class VoteComponent implements OnInit, OnDestroy {
   protected readonly route = inject(ActivatedRoute);
   protected readonly formService = inject(FormVotingService);
   private readonly votingService = inject(VotingService);
+  private readonly expressionTracking = inject(ExpressionTrackingService);
   private readonly paymentApi = inject(PaymentQuestionApiAdapter);
   private readonly paymentSignalRConnector = inject(PAYMENT_SIGNALR_CONNECTOR, { optional: true });
   protected readonly fileTransferHost = inject(SurveyFileTransferHost);
@@ -108,6 +111,11 @@ export class VoteComponent implements OnInit, OnDestroy {
 
   constructor() {
     const data: GetPollGuidByTokenOutputDto = this.route.snapshot.data['data'];
+    const query = this.route.snapshot.queryParamMap;
+    this.vote.voterSequentialUniqueId = query.get('voterSequentialUniqueId') ?? query.get('voterId') ?? undefined;
+    const identificationCode = Number(query.get('identificationCode'));
+    this.vote.identificationCode = Number.isFinite(identificationCode) && query.has('identificationCode')
+      ? identificationCode : undefined;
     this.initialize(data.guid!);
   }
 
@@ -282,13 +290,24 @@ export class VoteComponent implements OnInit, OnDestroy {
         voiceRecordFileIdUnique: [{ fileUniqueId: voice.fileUniqueId, order: 0 }],
       };
     };
+    const trackingHooks: RuntimeSubmissionHooks = {
+      ...hooks,
+      onSuccess: (response) => {
+        this.trackSubmittedExpressions(response.trackingCode);
+        hooks.onSuccess?.(response);
+      },
+      onPartialSuccess: (questionId, response) => {
+        this.trackSubmittedExpressions(response.trackingCode);
+        hooks.onPartialSuccess?.(questionId, response);
+      },
+    };
     return this.submissionCoordinator.submit(
       this.runtimeDefinition,
       this.runtimeBridge.session,
       metadata,
       {},
       {
-        ...hooks,
+        ...trackingHooks,
         prepareMetadata,
         assertReadyForSubmission: () => {
           hooks.assertReadyForSubmission?.();
@@ -299,6 +318,29 @@ export class VoteComponent implements OnInit, OnDestroy {
     );
   }
 
+
+  private trackSubmittedExpressions(trackingCode?: string | null): void {
+    const definition = this.runtimeDefinition;
+    const session = this.runtimeBridge.session;
+    if (!definition || !session) return;
+    const payload = buildExpressionTrackingPayload(
+      definition,
+      session.projection.evaluation,
+      {
+        formGuid: this.vote.formGuid,
+        pollUniqueId: this.vote.pollUniqueId,
+        formUniqueId: this.vote.formUniqueId,
+        tenantId: this.vote.tenantId ?? Number.NaN,
+        identificationCode: this.vote.identificationCode,
+        voterSequantialUniqueId: this.vote.voterSequentialUniqueId,
+        trackingCode,
+      },
+    );
+    if (!payload) return;
+    this.expressionTracking.track(payload).subscribe({
+      error: (error) => console.warn('[Survey runtime] Expression tracking failed after submission:', error),
+    });
+  }
 
   get isRuntimeReady(): boolean {
     return !!this.runtimeDefinition && !!this.runtimeBridge.session;
