@@ -70,6 +70,16 @@ describe('XamarinVoiceRecorder', () => {
     await expect(recorder.stop(params)).rejects.toThrow('No active Xamarin voice recording exists.');
   });
 
+  it('rejects a stop response that does not identify the saved native file', async () => {
+    const post = vi.fn()
+      .mockResolvedValueOnce({ result: { simpleResult: true, fullFilePath: '/device/voice.ogg' } })
+      .mockResolvedValueOnce({ result: { simpleResult: true } });
+    const recorder = new XamarinVoiceRecorder({ post }, { hybridUrl: 'https://hybrid.example' });
+    await recorder.start(params);
+    await expect(recorder.stop(params)).rejects.toThrow('did not return fileIdUnique');
+    expect(recorder.recording).toBe(false);
+  });
+
   it('does not start twice while a native recording is active', async () => {
     const { recorder, post } = setup();
     await recorder.start(params);

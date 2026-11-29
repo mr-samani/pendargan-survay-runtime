@@ -135,6 +135,7 @@ export class XamarinVoiceRecorder {
         throw new Error('The Xamarin stop endpoint returned an invalid response.');
       }
       const fileIdUnique = output.fileIdUnique ?? this.fileIdUnique;
+      if (!fileIdUnique?.trim()) throw new Error('The Xamarin stop endpoint did not return fileIdUnique.');
       this.recordingState = false;
       this.operation = 'idle';
       this.startOutput = undefined;

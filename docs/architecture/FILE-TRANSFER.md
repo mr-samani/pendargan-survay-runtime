@@ -40,6 +40,6 @@ The code path is connected end-to-end inside the Angular application, but the fo
 - Browser upload against the configured `FileStorage_CDN` with valid server-issued file tokens.
 - Browser microphone permission and MediaRecorder behavior across target browsers/devices.
 - Server response header compatibility and restored-file URL playback/download.
-- Camera capture and KBrowser-specific recording remain outside this browser runtime. The archived Xamarin start/stop DTO protocol now has a transport-injected adapter and unit coverage; it is not yet selected by the Vote UI or connected to the host's authenticated HTTP transport.
+- Camera capture and KBrowser-specific recording remain outside this browser runtime. The archived Xamarin start/stop DTO protocol is wired into VoteComponent for AppConsts.isMobile through the application's authenticated HttpClient interceptor. Native recordings remain on-device and their returned fileUniqueId is serialized into voter-detail metadata without TUS upload. Live mobile-device verification remains outstanding.
 
 Do not mark live CDN/device verification as complete until those checks have been run against the target environment.
