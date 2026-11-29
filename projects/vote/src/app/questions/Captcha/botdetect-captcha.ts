@@ -1,5 +1,6 @@
 import { Component, ElementRef, OnDestroy, OnInit, inject, input, output } from '@angular/core';
-import { DomSanitizer, SecurityContext } from '@angular/platform-browser';
+import { SecurityContext } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
 import { Subscription } from 'rxjs';
 import { CaptchaHelperService } from './captcha-helper.service';
 import { CaptchaService } from './captcha.service';
@@ -46,9 +47,9 @@ export class BotDetectCaptcha implements OnInit, OnDestroy {
   }
 
   private async loadScriptIncludes(): Promise<void> {
-    const id = this.host.nativeElement.querySelector<HTMLInputElement>(
+    const id = (this.host.nativeElement.querySelector(
       '#BDC_VCID_' + this.captchaStyleName(),
-    )?.value;
+    ) as HTMLInputElement | null)?.value;
     if (!id) {
       this.failed.emit('Captcha challenge did not return a challenge ID.');
       return;

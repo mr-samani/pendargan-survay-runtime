@@ -37,7 +37,7 @@ export function parseCaptchaValidationResult(value: unknown): CaptchaValidationR
   });
 }
 
-export interface CaptchaAnswerValue {
+export interface CaptchaAnswerValue extends Readonly<Record<string, string>> {
   readonly answer: string;
   readonly validationKey: string;
 }
