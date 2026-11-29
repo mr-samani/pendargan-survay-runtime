@@ -242,7 +242,7 @@ function readDynamicField(question: SurveyQuestionDefinition, name: string): { r
     ? { numeric: (matchesForName[0] as Record<string, unknown>)['isNumeric'] === true }
     : undefined;
 }
-function isOptionQuestionType(type: FormQuestionTypesEnum): boolean {
+function isOptionQuestionType(type: FormQuestionTypesEnum | undefined): boolean {
   switch (type) {
     case FormQuestionTypesEnum.UniqueSelect:
     case FormQuestionTypesEnum.Dropdown:
