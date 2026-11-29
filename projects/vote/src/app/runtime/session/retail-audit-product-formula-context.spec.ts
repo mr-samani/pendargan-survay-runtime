@@ -111,6 +111,14 @@ describe('RetailAudit product formula context', () => {
     expect(result.isValid).toBe(true);
     expect(result.context!.answers.instances['root']!['choice']!.selectedOptionIds).toEqual(['yes']);
   });
+  it('keeps free-text and numeric child answers as scalar values instead of treating them as option IDs', () => {
+    const result = createRetailAuditProductFormulaContext(context(), 'retail-fid', { identificationCode: 1 }, [
+      { questionId: 'child-fid', answer: '12.75' },
+    ]);
+    expect(result.isValid).toBe(true);
+    expect(result.context!.answers.instances['root']!['child']!.value).toBe('12.75');
+    expect(result.context!.answers.instances['root']!['child']!.selectedOptionIds).toEqual([]);
+  });
   it('rejects child answers that belong to another question', () => {
     const result = createRetailAuditProductFormulaContext(context(), 'retail-fid', { identificationCode: 1 }, [
       { questionId: 'unrelated-fid', answer: 2 },

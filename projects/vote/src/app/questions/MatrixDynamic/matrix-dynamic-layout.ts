@@ -41,7 +41,7 @@ export function buildMatrixDynamicLayout<TChild extends MatrixDynamicChild>(
   configuredColumnCount: number | null | undefined,
 ): MatrixDynamicLayout<TChild> {
   const columnCount = configuredColumnCount ?? 1;
-  const isColumnCountValid = Number.isInteger(columnCount) && columnCount > 0;
+  const isColumnCountValid = Number.isSafeInteger(columnCount) && columnCount > 0 && columnCount <= 1000;
   if (!isColumnCountValid) {
     return Object.freeze({
       columns: Object.freeze([]),
@@ -54,8 +54,12 @@ export function buildMatrixDynamicLayout<TChild extends MatrixDynamicChild>(
   }
 
   const diagnostics: MatrixDynamicLayoutDiagnostic[] = [];
-  const identities = children.map(child => child.uniqueIdPerForm ?? child.uniqueId).filter((id): id is string => !!id);
-  if (new Set(identities).size !== identities.length) diagnostics.push({ code: 'MATRIX_CHILD_ID_DUPLICATE', path: 'children', message: 'Matrix child question IDs must be unique.' });
+  const identities = children.map(child => child.uniqueIdPerForm ?? child.uniqueId);
+  if (identities.some(id => !id?.trim())) {
+    diagnostics.push({ code: 'MATRIX_CHILD_ID_MISSING', path: 'children', message: 'Every Matrix child question must have a stable identity.' });
+  }
+  const presentIdentities = identities.filter((id): id is string => !!id);
+  if (new Set(presentIdentities).size !== presentIdentities.length) diagnostics.push({ code: 'MATRIX_CHILD_ID_DUPLICATE', path: 'children', message: 'Matrix child question IDs must be unique.' });
   if (children.length % columnCount !== 0) diagnostics.push({ code: 'MATRIX_CHILD_COUNT_MISMATCH', path: 'children', message: 'Matrix child questions must fill complete rows.' });
   const isValid = diagnostics.length === 0;
   const columns = Array.from({ length: columnCount }, (_, index) => {

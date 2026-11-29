@@ -147,8 +147,8 @@ export function createRetailAuditProductFormulaContext(
         continue;
       }
 
-      const optionRefs = readOptionReferences(child);
       const selected: string[] = [];
+      const optionRefs = isOptionQuestionType(question.questionType) ? readOptionReferences(child) : [];
       for (const optionRef of optionRefs) {
         const optionMatches = question.options.filter(option =>
           option.id === optionRef || option.sourceId === optionRef || option.uniqueIdPerForm === optionRef,
@@ -241,6 +241,22 @@ function readDynamicField(question: SurveyQuestionDefinition, name: string): { r
   return matchesForName.length === 1
     ? { numeric: (matchesForName[0] as Record<string, unknown>)['isNumeric'] === true }
     : undefined;
+}
+function isOptionQuestionType(type: FormQuestionTypesEnum): boolean {
+  switch (type) {
+    case FormQuestionTypesEnum.UniqueSelect:
+    case FormQuestionTypesEnum.Dropdown:
+    case FormQuestionTypesEnum.MultiSelect:
+    case FormQuestionTypesEnum.Matrix_Radio:
+    case FormQuestionTypesEnum.Matrix_Checkbox:
+    case FormQuestionTypesEnum.Emoji:
+    case FormQuestionTypesEnum.HasPriority:
+    case FormQuestionTypesEnum.UniqueSelectWithImageOptions:
+    case FormQuestionTypesEnum.MultiSelectWithImageOptions:
+      return true;
+    default:
+      return false;
+  }
 }
 function readOptionReferences(child: RetailAuditFormulaChildAnswer): readonly string[] {
   if (child.selectedOptionIds) return child.selectedOptionIds;

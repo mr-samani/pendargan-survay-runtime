@@ -47,8 +47,15 @@ describe('buildMatrixDynamicLayout', () => {
     expect(duplicate.isValid).toBe(false);
     expect(duplicate.diagnostics.map(item => item.code)).toContain('MATRIX_CHILD_ID_DUPLICATE');
   });
-  it('reports invalid column-count configuration', () => {
+  it('reports invalid column-count configuration and protects against unreasonable allocations', () => {
     expect(buildMatrixDynamicLayout(children, 0).diagnostics[0]?.code).toBe('MATRIX_COLUMN_COUNT_INVALID');
+    expect(buildMatrixDynamicLayout(children, 1001).diagnostics[0]?.code).toBe('MATRIX_COLUMN_COUNT_INVALID');
+  });
+  it('rejects children without stable question identities', () => {
+    const layout = buildMatrixDynamicLayout([{ title: 'Missing identity' }, children[1]], 2);
+    expect(layout.isValid).toBe(false);
+    expect(layout.diagnostics.map(item => item.code)).toContain('MATRIX_CHILD_ID_MISSING');
+    expect(layout.rows).toEqual([]);
   });
   it('rejects zero, negative, fractional and non-finite column counts', () => {
     for (const count of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
