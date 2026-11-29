@@ -151,11 +151,16 @@
           } @else if (isRating(row.node)) {
             <div class="rating-options" role="group" [attr.aria-label]="row.node.title">
               @for (step of ratingSteps(row.node); track step) {
-                <button type="button" [disabled]="disabled()" [attr.aria-pressed]="isValueSelected(row.node, step)"
+                <button type="button" [disabled]="disabled()" [class.filled]="isRatingStepFilled(row.node, step)"
+                  [attr.aria-pressed]="isRatingStepFilled(row.node, step)"
                   [attr.aria-label]="'Rating ' + step"
-                  (click)="setScaleValue(row.node.questionId, step)">★</button>
+                  (click)="setScaleValue(row.node.questionId, step)">{{ ratingGlyph(row.node) }}</button>
               }
             </div>
+            @if (!row.node.isRequired && row.node.answer !== null && row.node.answer !== '') {
+              <button type="button" class="clear-child-value" [disabled]="disabled()"
+                (click)="clearChildValue(row.node.questionId)">{{ 'ClearAnswer' | translate }}</button>
+            }
           } @else if (isRetailAuditEditorSupported(row.node)) {
             <input [id]="'retail-child-' + row.node.questionId" [type]="inputType(row.node)"
               [value]="row.node.answer ?? ''" [disabled]="disabled()"

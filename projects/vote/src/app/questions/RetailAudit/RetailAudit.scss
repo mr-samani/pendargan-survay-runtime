@@ -50,6 +50,8 @@
   min-width: 38px; min-height: 38px; border: 1px solid var(--input-border, #cbd5e1);
   border-radius: 8px; background: transparent; color: inherit; cursor: pointer;
 }
+.rating-options button { font-size: 1.25rem; line-height: 1; }
+.rating-options button.filled { color: var(--primary-color, #0078d4); }
 .scale-options button[aria-pressed="true"], .rating-options button[aria-pressed="true"] {
   border-color: var(--primary-color, #0078d4); background: var(--primary-color, #0078d4);
   color: white;

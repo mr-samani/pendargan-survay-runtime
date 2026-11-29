@@ -13,7 +13,7 @@ import { resolveSurveyVisibility } from '../../runtime/visibility/visibility-eng
 import { resolveLegacyGlobalVariableText } from '../../runtime/session/legacy-global-variable-text';
 import { DynamicDataRefreshCoordinator } from '../../runtime/data/dynamic-data-refresh-coordinator';
 import {
-  buildRetailAuditChildTree, flattenRetailAuditChildRows, isRetailAuditChildChoice,
+  buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildChoice,
   isRetailAuditChildEditorSupported, isRetailAuditChildInputType, isRetailAuditChildLongText,
   isRetailAuditChildMultiChoice, isRetailAuditChildPriority, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
   type RetailAuditChildNode,
@@ -219,6 +219,10 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   }
   ratingSteps(node: RetailAuditChildNode): readonly number[] {
     return this.buildSteps(node, 1, 5);
+  }
+  ratingGlyph(node: RetailAuditChildNode): string { return getRetailAuditRatingGlyph(node); }
+  isRatingStepFilled(node: RetailAuditChildNode, step: number): boolean {
+    return isRetailAuditRatingStepFilled(node, step);
   }
   numericValue(node: RetailAuditChildNode): number {
     const value = Number(node.answer);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FormQuestionTypesEnum } from '@service-proxies/models';
 import type { QuestionModel } from '../models/question';
 import {
-  buildRetailAuditChildTree, flattenRetailAuditChildRows, isRetailAuditChildEditorSupported,
+  buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildEditorSupported,
   isRetailAuditChildInputType, isRetailAuditChildPriority, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
 } from './retail-audit-child-state';
 function question(uniqueId: string, parentUniqueId: string | null, questionType: FormQuestionTypesEnum): QuestionModel {
@@ -166,6 +166,22 @@ describe('RetailAudit isolated child-answer state', () => {
     const selected = updateRetailAuditChildAnswer(tree, 'emoji-form', 'happy-form', ['happy-form']);
     expect(selected[0].selectedOptionIds).toEqual(['happy-form']);
     expect(validateRetailAuditChildTree(selected)).toBe(true);
+  });
+
+  it('preserves archived Rating icon selection and cumulative fill behavior', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const rating = {
+      ...question('rating', 'retail', FormQuestionTypesEnum.Rating),
+      settings: { ratingQuestionType: 2 },
+    } as unknown as QuestionModel;
+    const tree = buildRetailAuditChildTree(root, [rating]);
+    expect(getRetailAuditRatingGlyph(tree[0])).toBe('♥');
+    const answered = updateRetailAuditChildAnswer(tree, 'rating-form', 4);
+    expect(isRetailAuditRatingStepFilled(answered[0], 1)).toBe(true);
+    expect(isRetailAuditRatingStepFilled(answered[0], 4)).toBe(true);
+    expect(isRetailAuditRatingStepFilled(answered[0], 5)).toBe(false);
+    expect(getRetailAuditRatingGlyph({ ...tree[0], settings: { ratingQuestionType: 1 } })).toBe('👍');
+    expect(getRetailAuditRatingGlyph({ ...tree[0], settings: { ratingQuestionType: 0 } })).toBe('★');
   });
 
   it('supports source-verified Matrix_Dynamic cell answer types', () => {

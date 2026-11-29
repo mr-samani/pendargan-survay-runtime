@@ -158,6 +158,15 @@ export function updateRetailAuditChildAnswer(
   return changed ? Object.freeze(next) : nodes;
 }
 
+export function getRetailAuditRatingGlyph(node: RetailAuditChildNode): '★' | '👍' | '♥' {
+  const type = Number(node.settings['ratingQuestionType'] ?? 0);
+  return type === 1 ? '👍' : type === 2 ? '♥' : '★';
+}
+export function isRetailAuditRatingStepFilled(node: RetailAuditChildNode, step: number): boolean {
+  const answer = Number(node.answer);
+  return node.answer !== null && node.answer !== '' && Number.isFinite(answer) && answer >= step;
+}
+
 export function isRetailAuditChildEditorSupported(node: RetailAuditChildNode): boolean {
   return node.questionChilds.length > 0 || CONTAINER_TYPES.has(node.questionType as FormQuestionTypesEnum) ||
     CHOICE_TYPES.has(node.questionType as FormQuestionTypesEnum) ||
