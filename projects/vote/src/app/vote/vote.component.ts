@@ -29,6 +29,7 @@ import {
   ConcreteSurveyRuntimeProjector,
   createSurveyFormulaEvaluator,
 } from '../runtime/session/concrete-runtime-projector';
+import type { SurveyFormulaEvaluationContext } from '../runtime/session/concrete-runtime-projector';
 import { createSurveyFormulaScopeFactory } from '../runtime/session/formula-scope';
 import { RendererRuntimeSessionBridge } from '../runtime/session/renderer-runtime-session-bridge';
 import { restoreSurveyFromBackend } from '../runtime/submission/survey-answer-restorer';
