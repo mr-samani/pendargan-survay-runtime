@@ -112,9 +112,9 @@ export class VoteComponent implements OnInit, OnDestroy {
   constructor() {
     const data: GetPollGuidByTokenOutputDto = this.route.snapshot.data['data'];
     const query = this.route.snapshot.queryParamMap;
-    this.vote.voterSequentialUniqueId = query.get('voterSequentialUniqueId') ?? query.get('voterId') ?? undefined;
-    const identificationCode = Number(query.get('identificationCode'));
-    this.vote.identificationCode = Number.isFinite(identificationCode) && query.has('identificationCode')
+    this.vote.voterSequentialUniqueId = query?.get('voterSequentialUniqueId') ?? query?.get('voterId') ?? undefined;
+    const identificationCode = Number(query?.get('identificationCode'));
+    this.vote.identificationCode = Number.isFinite(identificationCode) && query?.has('identificationCode') === true
       ? identificationCode : undefined;
     this.initialize(data.guid!);
   }
