@@ -94,7 +94,7 @@ describe('RetailAudit isolated child-answer state', () => {
     const tree = buildRetailAuditChildTree(root, [point, nps]);
     expect(tree[0].minimumAnswer).toBe(0);
     expect(tree[0].maximumAnswer).toBe(100);
-    expect(tree[1].minimumAnswer).toBe(1);
+    expect(tree[1].minimumAnswer).toBe(0);
     expect(tree[1].maximumAnswer).toBe(10);
     const completed = updateRetailAuditChildAnswer(
       updateRetailAuditChildAnswer(tree, 'point-form', 50), 'nps-form', 10,
