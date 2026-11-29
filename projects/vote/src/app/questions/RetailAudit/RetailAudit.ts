@@ -220,12 +220,12 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     }
   }
   private projectProductFormula(question: QuestionModel, product: RetailAuditItemState, children: readonly unknown[]): RetailAuditChildFormulaProjection | undefined {
-    const base = this.vote.getRetailAuditFormulaContext();
+    const base = this.vote.retailAuditFormulaContextFactory?.();
     if (!base) return undefined;
     const built = createRetailAuditProductFormulaContext(base, question.uniqueIdPerForm ?? question.uniqueId ?? '', product,
       children as readonly RetailAuditFormulaChildAnswer[]);
     if (!built.isValid || !built.context) return undefined;
-    const evaluation = this.vote.evaluateRetailAuditFormula(built.context);
+    const evaluation = this.vote.retailAuditFormulaEvaluator?.(built.context);
     if (!evaluation) return undefined;
     const visibility = resolveSurveyVisibility(base.definition, base.expressions, evaluation);
     const qv: Record<string, boolean> = Object.create(null), ov: Record<string, boolean> = Object.create(null);

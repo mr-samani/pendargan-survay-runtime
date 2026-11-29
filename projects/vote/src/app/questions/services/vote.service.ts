@@ -41,13 +41,8 @@ export class VoteService {
   readonly engine = inject(FormulaEngineService);
   formGuid = '';
   questions: QuestionModel[] = [];
-  private retailAuditFormulaContextFactory?: () => SurveyFormulaEvaluationContext | undefined;
-  private retailAuditFormulaEvaluator?: (context: SurveyFormulaEvaluationContext) => SurveyFullEvaluationResult;
-  setRetailAuditFormulaRuntime(contextFactory: (() => SurveyFormulaEvaluationContext | undefined) | undefined, evaluator: ((context: SurveyFormulaEvaluationContext) => SurveyFullEvaluationResult) | undefined): void {
-    this.retailAuditFormulaContextFactory = contextFactory; this.retailAuditFormulaEvaluator = evaluator;
-  }
-  getRetailAuditFormulaContext(): SurveyFormulaEvaluationContext | undefined { return this.retailAuditFormulaContextFactory?.(); }
-  evaluateRetailAuditFormula(context: SurveyFormulaEvaluationContext): SurveyFullEvaluationResult | undefined { return this.retailAuditFormulaEvaluator?.(context); }
+  retailAuditFormulaContextFactory?: () => SurveyFormulaEvaluationContext | undefined;
+  retailAuditFormulaEvaluator?: (context: SurveyFormulaEvaluationContext) => SurveyFullEvaluationResult;
 
   /** Runtime side effects are retained independently for every loop answer instance. */
   private readonly runtimeEffectsByInstance = signal<QuestionRuntimeEffectsByInstance>(Object.freeze({}));

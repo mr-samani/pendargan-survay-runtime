@@ -29,7 +29,6 @@ import {
   ConcreteSurveyRuntimeProjector,
   createSurveyFormulaEvaluator,
 } from '../runtime/session/concrete-runtime-projector';
-import type { SurveyFormulaEvaluationContext } from '../runtime/session/concrete-runtime-projector';
 import { createSurveyFormulaScopeFactory } from '../runtime/session/formula-scope';
 import { RendererRuntimeSessionBridge } from '../runtime/session/renderer-runtime-session-bridge';
 import { restoreSurveyFromBackend } from '../runtime/submission/survey-answer-restorer';
@@ -87,9 +86,6 @@ export class VoteComponent implements OnInit, OnDestroy {
   private readonly fileTransferRevision = signal(0);
   private readonly voiceRecordingRevision = signal(0);
   private runtimeDefinition?: SurveyDefinition;
-  private runtimeGraph?: ReturnType<typeof buildSurveyDependencyGraph>;
-  private runtimeExpressions?: ReturnType<typeof compileSurveyExpressions>;
-  private runtimeFormulaEvaluator?: ReturnType<typeof createSurveyFormulaEvaluator>;
   private fileTransfers?: SurveyFileUploadCoordinator;
   private voiceRecorder?: BrowserVoiceRecorder;
   private voiceRecordToken?: FileUploadToken;
@@ -134,7 +130,8 @@ export class VoteComponent implements OnInit, OnDestroy {
     this.voiceRecorder?.dispose();
     this.voiceRecorder = undefined;
     this.uploadOwners.clear();
-    this.vote.setRetailAuditFormulaRuntime(undefined, undefined);
+    this.vote.retailAuditFormulaContextFactory = undefined;
+    this.vote.retailAuditFormulaEvaluator = undefined;
     this.runtimeBridge.destroy();
     this.runtimeEvents.complete();
   }
@@ -193,8 +190,15 @@ export class VoteComponent implements OnInit, OnDestroy {
       this.fileTransferUnsubscribe = this.fileTransfers.subscribe((state) => this.onFileUploadState(state));
     }
     const formulaEvaluator = createSurveyFormulaEvaluator(this.vote.engine, createSurveyFormulaScopeFactory);
-    this.runtimeGraph = graph; this.runtimeExpressions = expressions; this.runtimeFormulaEvaluator = formulaEvaluator;
-    this.vote.setRetailAuditFormulaRuntime(() => this.getRetailAuditFormulaContext(), context => formulaEvaluator(context));
+    this.vote.retailAuditFormulaContextFactory = () => {
+      const session = this.runtimeBridge.session;
+      if (!session) return undefined;
+      const page = session.projection.flow.pages.find(item => item.id === session.currentPageId);
+      const instanceId = page?.answerInstanceId ?? 'root';
+      const loop = Object.values(session.loops.sections).flatMap(section => section.iterations).find(item => item.answerInstanceId === instanceId);
+      return { definition, graph, expressions, answers: session.answers, loops: session.loops, instanceId, loopVariables: loop?.variables ?? {} };
+    };
+    this.vote.retailAuditFormulaEvaluator = context => formulaEvaluator(context);
     const projector = new ConcreteSurveyRuntimeProjector(graph, expressions, { evaluate: formulaEvaluator });
 
     const restored = savedVoter
@@ -222,16 +226,6 @@ export class VoteComponent implements OnInit, OnDestroy {
     }
   }
 
-
-  private getRetailAuditFormulaContext(): SurveyFormulaEvaluationContext | undefined {
-    const definition = this.runtimeDefinition, graph = this.runtimeGraph, expressions = this.runtimeExpressions;
-    const session = this.runtimeBridge.session;
-    if (!definition || !graph || !expressions || !session) return undefined;
-    const page = session.projection.flow.pages.find(item => item.id === session.currentPageId);
-    const instanceId = page?.answerInstanceId ?? 'root';
-    const loop = Object.values(session.loops.sections).flatMap(section => section.iterations).find(item => item.answerInstanceId === instanceId);
-    return { definition, graph, expressions, answers: session.answers, loops: session.loops, instanceId, loopVariables: loop?.variables ?? {} };
-  }
 
   /** Resolve the HTTP-backed dynamic-data service only when a real survey starts. */
   private getDynamicDataRefresh(): DynamicDataRefreshCoordinator {
