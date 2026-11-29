@@ -25,6 +25,6 @@
 
 ## Verification
 
-Latest verified CI: [run 46246047923](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/46246047923) — production build and bundle attribution passed; 79 test files, 532 tests passed, 1 skipped; small/medium/large runtime profiles passed.
+Latest verified CI: [run 46253205649](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/46253205649) — production build and bundle attribution passed; 83 test files, 549 tests passed, 1 skipped; small/medium/large runtime profiles passed.
 
 Chromium E2E, live CDN/Voice staging and import-chain tracing remain deferred per owner direction.
