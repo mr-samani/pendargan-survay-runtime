@@ -5,10 +5,11 @@
  * Controller/tag: Voting
  */
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { API_BASE_URL } from '../core/api-config';
+import { unwrapAbpResult, type AbpErrorPayload } from '../core/abp-response';
 import {
   AddOrUpdateQuestionAnswerDetailsInputDto,
   CreateOrEditVoterAndDetailsOutputDto,
@@ -20,7 +21,7 @@ import {
 
 type VotingSubmissionResponse = CreateOrEditVoterAndDetailsOutputDto & {
   success?: boolean;
-  error?: { message?: string | null } | null;
+  error?: AbpErrorPayload | null;
 };
 
 @Injectable({ providedIn: 'root' })
@@ -35,13 +36,14 @@ export class VotingService {
     const url = `${this.baseUrl}/api/services/app/Voting/CreateOrEditVoterAndDetailsTask`;
     return this.http.post<unknown>(url, body).pipe(map((response: unknown) => {
       // ABP's IResponse<T> envelope carries the business success flag separately
-      // from the generated result DTO. Preserve it for submission orchestration.
+      // from the generated result DTO. Preserve the complete error contract,
+      // including code/details/validationErrors used by quota and policy flows.
       if (response && typeof response === 'object' &&
           typeof (response as any).success === 'boolean') {
-        const envelope = response as { success: boolean; result?: unknown; error?: { message?: string | null } | null };
+        const envelope = response as { success: boolean; result?: unknown; error?: AbpErrorPayload | null };
         return Object.assign(
           CreateOrEditVoterAndDetailsOutputDto.fromJS(envelope.result ?? {}),
-          { success: envelope.success, error: envelope.error },
+          { success: envelope.success, error: envelope.error ?? null },
         );
       }
       // Direct DTO responses remain supported for hosts without an ABP envelope.
@@ -54,7 +56,9 @@ export class VotingService {
    */
   getVoterFormQuestionAndAnswerDetail(body: GetVoterFormQuestionAndAnswerDetailInputDto): Observable<GetVoterFullDetail> {
     const url = `${this.baseUrl}/api/services/app/Voting/GetVoterFormQuestionAndAnswerDetail`;
-    return this.http.post<unknown>(url, body).pipe(map((response: unknown) => GetVoterFullDetail.fromJS(response)));
+    return this.http.post<unknown>(url, body).pipe(
+      map((response: unknown) => GetVoterFullDetail.fromJS(unwrapAbpResult(response))),
+    );
   }
 
   /**
@@ -62,7 +66,9 @@ export class VotingService {
    */
   getVoterForEdit(body: EntityDtoOfGuid): Observable<GetVoterFullDetail> {
     const url = `${this.baseUrl}/api/services/app/Voting/GetVoterForEdit`;
-    return this.http.post<unknown>(url, body).pipe(map((response: unknown) => GetVoterFullDetail.fromJS(response)));
+    return this.http.post<unknown>(url, body).pipe(
+      map((response: unknown) => GetVoterFullDetail.fromJS(unwrapAbpResult(response))),
+    );
   }
 
   /**
@@ -70,7 +76,9 @@ export class VotingService {
    */
   getVoterFormQuestionAndAnswerDetailByReservedGuid(body: EntityDtoOfGuid): Observable<GetVoterFullDetail> {
     const url = `${this.baseUrl}/api/services/app/Voting/GetVoterFormQuestionAndAnswerDetailByReservedGuid`;
-    return this.http.post<unknown>(url, body).pipe(map((response: unknown) => GetVoterFullDetail.fromJS(response)));
+    return this.http.post<unknown>(url, body).pipe(
+      map((response: unknown) => GetVoterFullDetail.fromJS(unwrapAbpResult(response))),
+    );
   }
 
   /**
@@ -88,5 +96,4 @@ export class VotingService {
     const url = `${this.baseUrl}/api/services/app/Voting/AddOrUpdateQuestionAnswerDetails`;
     return this.http.post<void>(url, body);
   }
-
 }
