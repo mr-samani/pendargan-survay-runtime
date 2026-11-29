@@ -1,0 +1,13 @@
+<div class="records-other-forms">
+  <select [value]="selectedIdentificationCode()" [disabled]="disabled()"
+    [required]="question().isRequired === true"
+    (change)="select($any($event.target).value)">
+    <option value="">Select an option</option>
+    @for (option of options(); track option.dynamicDataUniqueId + ':' + option.identificationCode) {
+      <option [value]="option.identificationCode">{{ option.answerTitle ?? option.identificationCode }}</option>
+    }
+  </select>
+  @if (options().length === 0) {
+    <p class="empty-state" role="status">No data available</p>
+  }
+</div>
