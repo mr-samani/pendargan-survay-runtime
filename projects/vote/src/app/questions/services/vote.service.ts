@@ -185,7 +185,7 @@ export class VoteService {
    * Call after every accepted session transition (create, answer dispatch, or navigation).
    * This adapter does not mutate canonical session answer state.
    */
-  synchronizeRuntimeSession(session: SurveyRuntimeSessionSnapshot, definition?: SurveyDefinition): readonly Extract<AnswerCommand, { type: 'toggle-option' }>[] {
+  synchronizeRuntimeSession(session: SurveyRuntimeSessionSnapshot, definition?: SurveyDefinition): readonly Omit<Extract<AnswerCommand, { type: 'toggle-option' }>, 'instanceId'>[] {
     const page = getCurrentSurveyRuntimePage(session);
     const instanceId = page?.answerInstanceId ?? 'root';
 
