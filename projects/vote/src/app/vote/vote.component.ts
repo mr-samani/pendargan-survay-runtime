@@ -815,7 +815,13 @@ export class VoteComponent implements OnInit, OnDestroy {
     this.fileTransferRevision.update((revision) => revision + 1);
     if (state.status !== 'succeeded') return;
     const owner = this.uploadOwners.get(state.uploadId);
-    if (!owner || owner.questionId === '__voice__') return;
+    if (!owner) return;
+    if (owner.questionId === '__voice__') {
+      for (const removedId of this.fileTransfers?.retainLatestVoiceUpload(state.uploadId) ?? []) {
+        this.uploadOwners.delete(removedId);
+      }
+      return;
+    }
     const session = this.runtimeBridge.session;
     if (!session) return;
     const current = session.answers.instances[owner.instanceId]?.[owner.questionId]?.value ?? null;

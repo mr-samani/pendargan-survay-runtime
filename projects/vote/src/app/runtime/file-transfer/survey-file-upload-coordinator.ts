@@ -223,6 +223,24 @@ export class SurveyFileUploadCoordinator {
     return this.getQuestionStates('__voice__');
   }
 
+  /**
+   * A new successful recording supersedes the previous recording in this
+   * survey session. This keeps the legacy single-file voice metadata contract
+   * valid after a temporary save resumes recording.
+   */
+  retainLatestVoiceUpload(uploadId: string): readonly string[] {
+    this.assertActive();
+    const current = this.runtime.getState(uploadId);
+    if (!current || current.status !== 'succeeded' || !current.result) return Object.freeze([]);
+    const removed: string[] = [];
+    for (const previous of this.getVoiceStates()) {
+      if (previous.uploadId === uploadId || previous.status !== 'succeeded') continue;
+      this.removeUploadEntry(previous.uploadId);
+      if (this.runtime.remove(previous.uploadId)) removed.push(previous.uploadId);
+    }
+    return Object.freeze(removed);
+  }
+
   /** Returns every selected upload that is not yet safe to include in a submission. */
   getSubmissionIssues(): readonly FileUploadSubmissionIssue[] {
     this.assertActive();

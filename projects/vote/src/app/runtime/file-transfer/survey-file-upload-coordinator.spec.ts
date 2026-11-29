@@ -141,6 +141,26 @@ describe('SurveyFileUploadCoordinator', () => {
     coordinator.dispose();
   });
 
+  it('replaces the previous successful voice file when a resumed recording finishes', () => {
+    const { coordinator, transport } = setup();
+    const voice = {
+      blob: new Blob(['voice'], { type: 'audio/ogg' }),
+      file: new File(['voice'], 'ignored.ogg'),
+      mimeType: 'audio/ogg',
+      durationMs: 500,
+    };
+    const first = coordinator.uploadVoice(voice, { uniqueId: 'voice-token' });
+    transport.calls[0].callbacks.onSuccess({ fileid: '123', fileidunique: 'voice-first' });
+    const second = coordinator.uploadVoice(voice, { uniqueId: 'voice-token' });
+    transport.calls[1].callbacks.onSuccess({ fileid: '456', fileidunique: 'voice-second' });
+    expect(coordinator.retainLatestVoiceUpload(second.uploadId)).toEqual([first.uploadId]);
+    expect(coordinator.getVoiceStates().map((state) => state.uploadId)).toEqual([second.uploadId]);
+    expect(coordinator.getVoiceSubmissionReference()).toEqual({
+      fileId: 456, fileUniqueId: 'voice-second',
+    });
+    coordinator.dispose();
+  });
+
   it('rejects unknown question IDs and use after disposal', () => {
     const { coordinator } = setup();
     expect(() => coordinator.upload('missing', new File(['x'], 'x.pdf'))).toThrowError(
