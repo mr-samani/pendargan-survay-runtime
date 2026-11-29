@@ -15,6 +15,7 @@ export interface RetailAuditChildNode {
   readonly questionType?: FormQuestionTypesEnum;
   readonly isRequired: boolean;
   readonly isActive: boolean;
+  readonly isVisible: boolean;
   readonly dontShow: boolean;
   readonly endForm: boolean;
   readonly answer: AnswerValue;
@@ -46,7 +47,8 @@ const SCALAR_TYPES = new Set<FormQuestionTypesEnum>([
   FormQuestionTypesEnum.NPS, FormQuestionTypesEnum.Rating,
   FormQuestionTypesEnum.Date, FormQuestionTypesEnum.Time, FormQuestionTypesEnum.Email,
   FormQuestionTypesEnum.Phone, FormQuestionTypesEnum.Mobile, FormQuestionTypesEnum.NationalCode,
-  FormQuestionTypesEnum.PostalCode,
+  FormQuestionTypesEnum.PostalCode, FormQuestionTypesEnum.Matrix_MultiNumeric,
+  FormQuestionTypesEnum.Matrix_MultiShortText,
 ]);
 
 export function buildRetailAuditChildTree(
@@ -75,22 +77,25 @@ export function buildRetailAuditChildTree(
           .map((candidate) => build(candidate, nestedSaved, nextAncestors))
           .filter((item): item is RetailAuditChildNode => item !== undefined)
       : [];
+    const runtimeVisibility = question.runtimeVisibility?.();
+    const isVisible = runtimeVisibility ?? question.canShow?.() ?? true;
     return Object.freeze({
       questionId: id,
       sourceId: question.uniqueId ?? undefined,
       parentUniqueId: question.parentUniqueId,
-      title: question.title ?? '',
+      title: question.effectiveTitle?.() ?? question.title ?? '',
       questionType: question.questionType,
       isRequired: question.isRequired === true,
       isActive: question.isActive !== false,
-      dontShow: prior?.['dontShow'] === true,
-      endForm: prior?.['endForm'] === true || question.runtimeEndForm(),
+      isVisible,
+      dontShow: prior?.['dontShow'] === true || question.dontShow === true,
+      endForm: prior?.['endForm'] === true || question.runtimeEndForm?.() === true,
       answer: toAnswerValue(rawAnswer),
       selectedOptionIds: Object.freeze(readSelectedOptions(prior, rawAnswer, question)),
       options: Object.freeze((question.questionOptions ?? []).map((option) => Object.freeze({
         id: option.uniqueIdPerForm ?? option.uniqueId ?? '',
         title: option.title ?? '',
-        visible: option.canShow !== false && option.dontShow !== true,
+        visible: option.runtimeVisibility ?? (option.canShow !== false && option.dontShow !== true),
       })).filter((option) => option.id.length > 0)),
       questionChilds: Object.freeze(children),
     });
@@ -106,7 +111,7 @@ export function flattenRetailAuditChildRows(nodes: readonly RetailAuditChildNode
   const rows: RetailAuditChildRow[] = [];
   const visit = (items: readonly RetailAuditChildNode[], depth: number): void => {
     for (const node of items) {
-      if (node.isActive && !node.dontShow && !node.endForm) {
+      if (node.isActive && node.isVisible && !node.dontShow && !node.endForm) {
         rows.push(Object.freeze({ node, depth }));
         visit(node.questionChilds, depth + 1);
       }
@@ -158,7 +163,8 @@ export function isRetailAuditChildInputType(node: RetailAuditChildNode): 'number
     case FormQuestionTypesEnum.Point:
     case FormQuestionTypesEnum.Point_NumericScale:
     case FormQuestionTypesEnum.NPS:
-    case FormQuestionTypesEnum.Rating: return 'number';
+    case FormQuestionTypesEnum.Rating:
+    case FormQuestionTypesEnum.Matrix_MultiNumeric: return 'number';
     case FormQuestionTypesEnum.Date: return 'date';
     case FormQuestionTypesEnum.Time: return 'time';
     case FormQuestionTypesEnum.Email: return 'email';
@@ -175,13 +181,16 @@ export function validateRetailAuditChildTree(nodes: readonly RetailAuditChildNod
   return nodes.every(isNodeValid);
 }
 function isNodeValid(node: RetailAuditChildNode): boolean {
-  if (!node.isActive || node.dontShow || node.endForm) return true;
+  if (!node.isActive || !node.isVisible || node.dontShow || node.endForm) return true;
   if (!node.questionChilds.every(isNodeValid)) return false;
   if (node.questionChilds.length > 0 || CONTAINER_TYPES.has(node.questionType as FormQuestionTypesEnum)) return true;
   if (!node.isRequired) return true;
-  return isRetailAuditChildChoice(node) ? node.selectedOptionIds.length > 0 : !isEmpty(node.answer);
+  return isRetailAuditChildChoice(node)
+    ? node.selectedOptionIds.some((id) => node.options.some((option) => option.id === id && option.visible))
+    : !isEmpty(node.answer);
 }
 function hasRequiredLeafQuestion(node: RetailAuditChildNode): boolean {
+  if (!node.isActive || !node.isVisible || node.dontShow || node.endForm) return false;
   if (CONTAINER_TYPES.has(node.questionType as FormQuestionTypesEnum)) {
     return node.questionChilds.some(hasRequiredLeafQuestion);
   }

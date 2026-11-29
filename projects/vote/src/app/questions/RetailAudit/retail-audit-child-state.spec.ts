@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { FormQuestionTypesEnum } from '@service-proxies/models';
 import type { QuestionModel } from '../models/question';
-import { buildRetailAuditChildTree, flattenRetailAuditChildRows, updateRetailAuditChildAnswer, validateRetailAuditChildTree } from './retail-audit-child-state';
+import {
+  buildRetailAuditChildTree, flattenRetailAuditChildRows, isRetailAuditChildEditorSupported,
+  isRetailAuditChildInputType, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
+} from './retail-audit-child-state';
 function question(uniqueId: string, parentUniqueId: string | null, questionType: FormQuestionTypesEnum): QuestionModel {
-  return { uniqueId, uniqueIdPerForm: uniqueId + '-form', parentUniqueId, questionType, title: uniqueId, isRequired: true, isActive: true, questionOptions: [], runtimeEndForm: () => false } as unknown as QuestionModel;
+  return {
+    uniqueId, uniqueIdPerForm: uniqueId + '-form', parentUniqueId, questionType,
+    title: uniqueId, isRequired: true, isActive: true, questionOptions: [],
+    runtimeEndForm: () => false, runtimeVisibility: () => undefined,
+    effectiveTitle: () => uniqueId, canShow: () => true,
+  } as unknown as QuestionModel;
 }
 describe('RetailAudit isolated child-answer state', () => {
   it('builds nested Group/Matrix descendants and keeps edits immutable', () => {
@@ -40,16 +48,52 @@ describe('RetailAudit isolated child-answer state', () => {
     const partiallyAnswered = updateRetailAuditChildAnswer(changed, 'optional-form', 'optional value');
     expect(validateRetailAuditChildTree(updateRetailAuditChildAnswer(partiallyAnswered, 'leaf-form', null))).toBe(false);
   });
-
   it('hides and validates required child questions ended by the current runtime projection', () => {
     const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
-    const endedLeaf = {
-      ...question('ended', 'retail', FormQuestionTypesEnum.ShortText),
-      runtimeEndForm: () => true,
-    } as unknown as QuestionModel;
+    const endedLeaf = { ...question('ended', 'retail', FormQuestionTypesEnum.ShortText), runtimeEndForm: () => true };
     const tree = buildRetailAuditChildTree(root, [endedLeaf]);
     expect(flattenRetailAuditChildRows(tree)).toEqual([]);
     expect(validateRetailAuditChildTree(tree)).toBe(true);
   });
-
+  it('uses runtime visibility before legacy expression visibility and skips hidden required descendants', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const hidden = {
+      ...question('hidden', 'retail', FormQuestionTypesEnum.ShortText),
+      runtimeVisibility: () => false,
+      canShow: () => { throw new Error('legacy visibility must not override runtime projection'); },
+    } as unknown as QuestionModel;
+    const tree = buildRetailAuditChildTree(root, [hidden]);
+    expect(tree[0].isVisible).toBe(false);
+    expect(flattenRetailAuditChildRows(tree)).toEqual([]);
+    expect(validateRetailAuditChildTree(tree)).toBe(true);
+  });
+  it('uses legacy expression visibility when no runtime projection is available', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const hidden = { ...question('hidden', 'retail', FormQuestionTypesEnum.ShortText), canShow: () => false } as unknown as QuestionModel;
+    const tree = buildRetailAuditChildTree(root, [hidden]);
+    expect(tree[0].isVisible).toBe(false);
+    expect(flattenRetailAuditChildRows(tree)).toEqual([]);
+  });
+  it('uses runtime option visibility and ignores a hidden selected required option', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const choice = {
+      ...question('choice', 'retail', FormQuestionTypesEnum.UniqueSelect),
+      questionOptions: [
+        { uniqueId: 'option', uniqueIdPerForm: 'option-form', canShow: true, runtimeVisibility: false, title: 'Hidden option' },
+        { uniqueId: 'visible', uniqueIdPerForm: 'visible-form', canShow: true, runtimeVisibility: true, title: 'Visible option' },
+      ],
+    } as unknown as QuestionModel;
+    const tree = buildRetailAuditChildTree(root, [choice], [{ questionId: 'choice-form', answer: 'option-form' }]);
+    expect(tree[0].options[0].visible).toBe(false);
+    expect(validateRetailAuditChildTree(tree)).toBe(false);
+  });
+  it('supports source-verified Matrix_Dynamic cell answer types', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const numeric = question('numeric-cell', 'retail', FormQuestionTypesEnum.Matrix_MultiNumeric);
+    const text = question('text-cell', 'retail', FormQuestionTypesEnum.Matrix_MultiShortText);
+    const tree = buildRetailAuditChildTree(root, [numeric, text]);
+    expect(tree.every(isRetailAuditChildEditorSupported)).toBe(true);
+    expect(isRetailAuditChildInputType(tree[0])).toBe('number');
+    expect(isRetailAuditChildInputType(tree[1])).toBe('text');
+  });
 });
