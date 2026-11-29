@@ -11,7 +11,7 @@ import type { FormulaExecutionResult } from '../definition/full-evaluator';
 function fixture(): SurveyDefinition {
   const question = {
     id: 'question-1', sourceId: 'question-source', uniqueIdPerForm: 'question-form',
-    source: {}, isActive: true, isRequired: false, options: [
+    source: {}, isActive: true, isRequired: false, settings: null, options: [
       { id: 'option-1', sourceId: 'option-source', uniqueIdPerForm: 'option-form', source: {}, settings: null },
     ],
   };
