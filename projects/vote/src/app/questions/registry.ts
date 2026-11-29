@@ -77,6 +77,8 @@ export const REGISTRED_QUESTIONS = createQuestionRendererRegistry({
     import('./Group/Group').then((module) => module.Group),
   [FormQuestionTypesEnum.RecordsOtherForms]: () =>
     import('./RecordsOtherForms/RecordsOtherForms').then((module) => module.RecordsOtherForms),
+  [FormQuestionTypesEnum.Popup]: () =>
+    import('./Popup/Popup').then((module) => module.Popup),
 });
 
 
@@ -116,5 +118,6 @@ export const SUPPORTED_QUESTION_RENDERER_TYPES = Object.freeze([
   FormQuestionTypesEnum.RetailAudit,
   FormQuestionTypesEnum.Group,
   FormQuestionTypesEnum.RecordsOtherForms,
+  FormQuestionTypesEnum.Popup,
   FormQuestionTypesEnum.HtmlFrame,
 ] as const);
