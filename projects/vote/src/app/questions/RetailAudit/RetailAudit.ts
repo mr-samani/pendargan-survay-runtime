@@ -218,7 +218,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
       : this.buildSteps(node, 1, 5);
   }
   ratingSteps(node: RetailAuditChildNode): readonly number[] {
-    return this.buildSteps(node, 1, 5);
+    return this.buildSteps(node, 0, 100);
   }
   ratingGlyph(node: RetailAuditChildNode): string { return getRetailAuditRatingGlyph(node); }
   isRatingStepFilled(node: RetailAuditChildNode, step: number): boolean {

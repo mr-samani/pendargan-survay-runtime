@@ -271,13 +271,15 @@ function projected(source: Readonly<Record<string, boolean>> | undefined, ...key
 function projectedText(source: Readonly<Record<string, string>> | undefined, ...keys: (string | undefined)[]): string | undefined { for (const key of keys) if (key && Object.prototype.hasOwnProperty.call(source ?? {}, key)) return source![key]; return undefined; }
 function defaultMinimum(type: FormQuestionTypesEnum | undefined): number | undefined {
   if (type === FormQuestionTypesEnum.Point) return 0;
-  if (type === FormQuestionTypesEnum.Point_NumericScale || type === FormQuestionTypesEnum.Rating) return 1;
+  if (type === FormQuestionTypesEnum.Point_NumericScale) return 1;
+  if (type === FormQuestionTypesEnum.Rating) return 0;
   if (type === FormQuestionTypesEnum.NPS) return 0;
   return undefined;
 }
 function defaultMaximum(type: FormQuestionTypesEnum | undefined): number | undefined {
   if (type === FormQuestionTypesEnum.Point) return 100;
-  if (type === FormQuestionTypesEnum.Point_NumericScale || type === FormQuestionTypesEnum.Rating) return 5;
+  if (type === FormQuestionTypesEnum.Point_NumericScale) return 5;
+  if (type === FormQuestionTypesEnum.Rating) return 100;
   if (type === FormQuestionTypesEnum.NPS) return 10;
   return undefined;
 }

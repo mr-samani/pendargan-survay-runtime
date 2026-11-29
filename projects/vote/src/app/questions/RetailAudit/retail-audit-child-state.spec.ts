@@ -176,6 +176,8 @@ describe('RetailAudit isolated child-answer state', () => {
     } as unknown as QuestionModel;
     const tree = buildRetailAuditChildTree(root, [rating]);
     expect(getRetailAuditRatingGlyph(tree[0])).toBe('♥');
+    expect(tree[0].minimumAnswer).toBe(0);
+    expect(tree[0].maximumAnswer).toBe(100);
     const answered = updateRetailAuditChildAnswer(tree, 'rating-form', 4);
     expect(isRetailAuditRatingStepFilled(answered[0], 1)).toBe(true);
     expect(isRetailAuditRatingStepFilled(answered[0], 4)).toBe(true);
