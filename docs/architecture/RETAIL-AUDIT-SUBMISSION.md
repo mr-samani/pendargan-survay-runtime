@@ -33,3 +33,8 @@ The shared dynamic-data registration recognizes RetailAudit as its own `retail-a
 ## Duplicate product rows
 
 RetailAudit product rows are identified by their row instance, not only by `identificationCode`. The serializer emits one repeated section per completed row even when two rows reference the same catalog record; each section carries only that row's child answers and `retaliVariables`. `variablesLastValue` follows row order and therefore reflects the last completed row, matching the legacy converter. A regression fixture covers two identical product IDs with different child answers and store variables.
+
+
+## Runtime visibility projection in the child editor
+
+The first Angular child-editor parity slice now reads `QuestionModel.runtimeVisibility` before the legacy `canShow` expression fallback, and reads `runtimeEndForm` plus `effectiveTitle`. Option visibility similarly prefers the active runtime projection over the legacy `canShow` flag. Hidden, inactive and ended nodes are omitted from the editor and do not impose required-child validation; a hidden selected option cannot satisfy a required choice. Matrix_MultiNumeric and Matrix_MultiShortText are explicitly handled as numeric/text child input types. This projection reflects the active session's visibility state; it does not yet re-run the legacy question walk separately for each selected product using that row's `retaliVariables` and child answers. That product-scoped formula context remains a parity gap.
