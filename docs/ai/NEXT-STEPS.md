@@ -31,5 +31,5 @@ The normal production build, Vitest suite and existing runtime profile benchmark
 
 ## Latest verified CI
 
-[GitHub Actions run 46261999764](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/46261999764): production build, test verification, small/medium/large runtime profiles and bundle-attribution artifact upload passed after voice MIME/fileId compatibility and KBrowser final-save cleanup. Verification totals: 85 test files, 566 tests passed, 1 skipped.
+[GitHub Actions run 46262144139](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/46262144139): production build, test verification, small/medium/large runtime profiles and bundle-attribution artifact upload passed after voice MIME/fileId compatibility and KBrowser final-save cleanup. Verification totals: 85 test files, 566 tests passed, 1 skipped.
 
