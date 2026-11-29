@@ -31,5 +31,5 @@ The normal production build, Vitest suite and existing runtime profile benchmark
 
 ## Latest verified CI
 
-[GitHub Actions run 46248007598](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/46248007598): production build and test verification passed after RetailAudit scalar validation and Matrix identity/layout guards. Previous green baseline: 79 test files, 532 tests passed, 1 skipped; small, medium and large runtime profiles passed.
+[GitHub Actions run 46248007598](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/46248007598): production build and test verification passed after RetailAudit scalar validation and Matrix identity/layout guards. Verification totals: 80 test files, 538 tests passed, 1 skipped; small, medium and large runtime profiles and bundle-attribution artifact upload passed.
 
