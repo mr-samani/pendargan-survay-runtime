@@ -1,8 +1,8 @@
 import { CommonModule, DOCUMENT } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { VoteService } from '../questions/services/vote.service';
-import { resolveSubmitRedirectUrl } from './submit-result-redirect';
+import { VoteService } from '../../questions/services/vote.service';
+import { resolveSubmitRedirectUrl } from '../submit-result-redirect';
 
 @Component({
   selector: 'app-submit-result',
