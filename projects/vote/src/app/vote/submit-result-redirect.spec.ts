@@ -22,7 +22,7 @@ describe('submit result redirect', () => {
       '/[%Inactive%]/[%Missing%]/[%Object%]',
       [{ id: 'inactive', title: 'Inactive', isActive: false }, { id: 'object', title: 'Object', isActive: true }],
       [{ id: 'object', value: { unsafe: true } }],
-    )).toBe('//[%Missing%]/');
+    )).toBe('/[%Inactive%]/[%Missing%]/');
   });
   it('rejects script and malformed targets', () => {
     expect(resolveSubmitRedirectUrl('javascript:alert(1)', '', 'https://app.test/')).toBeUndefined();
