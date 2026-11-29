@@ -1,5 +1,5 @@
 import { Component, inject, Injector, OnDestroy, OnInit, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   FormQuestionTypesEnum,
   GetAllFormDetailForViewInputDto,
@@ -68,6 +68,7 @@ import type { QuestionModel } from '../questions/models/question';
 })
 export class VoteComponent implements OnInit, OnDestroy {
   protected readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   protected readonly formService = inject(FormVotingService);
   private readonly votingService = inject(VotingService);
   private readonly expressionTracking = inject(ExpressionTrackingService);
@@ -296,6 +297,7 @@ export class VoteComponent implements OnInit, OnDestroy {
       ...hooks,
       onSuccess: (response) => {
         this.trackSubmittedExpressions(response);
+        this.navigateToSubmissionResult(response);
         hooks.onSuccess?.(response);
       },
       onPartialSuccess: (questionId, response) => {
@@ -320,6 +322,21 @@ export class VoteComponent implements OnInit, OnDestroy {
     );
   }
 
+
+  private navigateToSubmissionResult(response: RuntimeSubmissionApiResponse): void {
+    if (this.isPaymentPreviewMode()) return;
+    const tenancyName = this.route.snapshot.paramMap.get('tenancyName');
+    if (!tenancyName) return;
+    const queryParams: Record<string, string> = {
+      returnUrl: this.router.url,
+      message: response.message ?? '',
+      trackingCode: response.trackingCode ?? '',
+      lang: this.vote.pollData?.languageName ?? '',
+      addressLink: this.vote.pollData?.addressLink ?? '',
+    };
+    void this.router.navigate(['/', tenancyName, 'submit-result'], { queryParams })
+      .catch(error => console.warn('[Survey runtime] Submit-result navigation failed:', error));
+  }
 
   private trackSubmittedExpressions(response: RuntimeSubmissionApiResponse): void {
     const definition = this.runtimeDefinition;

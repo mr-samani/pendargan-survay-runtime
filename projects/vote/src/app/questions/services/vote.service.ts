@@ -7,6 +7,7 @@ import {
   FormQuestionTypesEnum,
   FormExpressionTypeEnum,
   type GetAllFormDetailForViewOutputDto,
+  type GetPollDto,
   type GetFormExpressionDto,
   type GetFormQuestionQuestionOptionDto,
 } from '@service-proxies/models';
@@ -47,6 +48,7 @@ export class VoteService {
   identificationCode?: number;
   voterSequentialUniqueId?: string;
   allowSaveTempVoter = false;
+  pollData?: GetPollDto;
   questions: QuestionModel[] = [];
   retailAuditFormulaContextFactory?: () => RetailAuditFormulaContextBase | undefined;
   retailAuditFormulaEvaluator?: (context: SurveyFormulaEvaluationContext) => SurveyFullEvaluationResult;
@@ -86,6 +88,7 @@ export class VoteService {
     this.formUniqueId = resp.poll?.formUniqueId ?? '';
     this.tenantId = resp.poll?.tenantId;
     this.allowSaveTempVoter = resp.poll?.allowSaveTempVoter === true;
+    this.pollData = resp.poll;
     this.runtimeEffectsByInstance.set(Object.freeze({}));
     this.paymentQuestionLocks.clear();
     this.activeRuntimeAnswerInstanceId.set('root');
