@@ -85,3 +85,31 @@
   .runtime-payment__gateways { display: grid; grid-template-columns: 1fr; }
   .runtime-payment__gateway { width: 100%; }
 }
+
+.runtime-submission-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 0;
+  border-top: 1px solid var(--input-border, #e2e8f0);
+}
+.runtime-submission-actions button {
+  min-height: 42px;
+  padding: 0 18px;
+  border: 1px solid var(--input-border, #cbd5e1);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.runtime-submission-actions__primary {
+  border-color: var(--primary-color, #0078d4) !important;
+  background: var(--primary-color, #0078d4) !important;
+  color: white !important;
+}
+.runtime-submission-actions button:disabled { opacity: .55; cursor: wait; }
+.runtime-submission-message { margin: 0 0 18px; }
+.runtime-submission-message.is-error { color: var(--danger-color, #dc2626); }
+.runtime-submission-message.is-success { color: var(--success-color, #15803d); }

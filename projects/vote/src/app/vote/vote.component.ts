@@ -96,6 +96,10 @@ export class VoteComponent implements OnInit, OnDestroy {
   private readonly pendingPaymentWindows = new Map<string, Window>();
   readonly paymentSnapshots = signal<Readonly<Record<string, PaymentQuestionSnapshot>>>({});
   readonly paymentFallbackUrls = signal<Readonly<Record<string, string>>>({});
+  readonly submissionBusy = signal(false);
+  readonly submissionPhase = signal<'idle' | 'submitting' | 'submitted' | 'temporary-saved' | 'failed'>('idle');
+  readonly submissionMessage = signal('');
+  readonly submissionTrackingCode = signal<string | null>(null);
   private paymentSignalRConnection?: PaymentSignalRConnection;
   private paymentSignalRHandler?: (payload: unknown) => void | boolean | Promise<boolean>;
   private paymentSignalRConnectPromise?: Promise<void>;
@@ -256,8 +260,8 @@ export class VoteComponent implements OnInit, OnDestroy {
   /**
    * Submit the current canonical snapshot. The caller supplies platform data
    * (timer, GPS, poll route, voice upload result) because those services are
-   * not owned by this runtime component. Temporary save is deliberately
-   * delegated to its separate legacy endpoint adapter.
+   * not owned by this runtime component. Final, temporary and partial saves
+   * all use the generated CreateOrEditVoterAndDetails endpoint.
    */
   async submitRuntime(
     metadata: SurveySubmissionMetadata,
@@ -295,6 +299,57 @@ export class VoteComponent implements OnInit, OnDestroy {
     );
   }
 
+
+  get isRuntimeReady(): boolean {
+    return !!this.runtimeDefinition && !!this.runtimeBridge.session;
+  }
+
+  /** Final submission uses the same canonical payload/API path as payment partial saves. */
+  async submitFinal(): Promise<void> {
+    await this.runHostSubmission(false);
+  }
+
+  /** Temporary save deliberately skips answer-completeness validation in the runtime builder. */
+  async saveTemporary(): Promise<void> {
+    await this.runHostSubmission(true);
+  }
+
+  private async runHostSubmission(temporarySave: boolean): Promise<void> {
+    if (this.submissionBusy()) return;
+    if (!this.isRuntimeReady || !this.vote.formGuid) {
+      this.submissionPhase.set('failed');
+      this.submissionMessage.set('The survey runtime is not ready for submission.');
+      return;
+    }
+
+    this.submissionBusy.set(true);
+    this.submissionPhase.set('submitting');
+    this.submissionMessage.set('');
+    this.submissionTrackingCode.set(null);
+    try {
+      const outcome = await this.submitRuntime({
+        formGuid: this.vote.formGuid,
+        elapsedTime: Math.max(0, Math.floor((Date.now() - this.surveyStartedAt) / 1000)),
+        temporarySave,
+      });
+      if (outcome.status === 'submitted' || outcome.status === 'temporary-saved') {
+        this.submissionPhase.set(outcome.status);
+        this.submissionTrackingCode.set(outcome.response.trackingCode ?? null);
+        this.submissionMessage.set(outcome.response.message ??
+          (temporarySave ? 'Your response has been saved temporarily.' : 'Your response has been submitted.'));
+        return;
+      }
+      this.submissionPhase.set('failed');
+      this.submissionMessage.set(outcome.status === 'rejected'
+        ? outcome.reason
+        : outcome.error.message || 'The server could not save your response.');
+    } catch (error) {
+      this.submissionPhase.set('failed');
+      this.submissionMessage.set(error instanceof Error ? error.message : 'The server could not save your response.');
+    } finally {
+      this.submissionBusy.set(false);
+    }
+  }
 
   /**
    * Durable partial save used by PaymentQuestionRuntime before transaction creation.

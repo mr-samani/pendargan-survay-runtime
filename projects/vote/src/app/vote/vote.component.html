@@ -145,4 +145,23 @@
   }
 }
 
-<pre>{{ vote.form | json }}</pre>
+  @if (isRuntimeReady) {
+    <footer class="runtime-submission-actions">
+      <button type="button" class="runtime-submission-actions__secondary"
+        (click)="saveTemporary()" [disabled]="submissionBusy()">
+        Save draft
+      </button>
+      <button type="button" class="runtime-submission-actions__primary"
+        (click)="submitFinal()" [disabled]="submissionBusy()">
+        @if (submissionBusy()) { Saving… } @else { Submit response }
+      </button>
+    </footer>
+    @if (submissionMessage()) {
+      <p class="runtime-submission-message" role="status"
+        [class.is-error]="submissionPhase() === 'failed'"
+        [class.is-success]="submissionPhase() === 'submitted' || submissionPhase() === 'temporary-saved'">
+        {{ submissionMessage() }}
+        @if (submissionTrackingCode()) { <strong> · {{ submissionTrackingCode() }}</strong> }
+      </p>
+    }
+  }
