@@ -52,6 +52,17 @@ describe('DynamicDataRefreshCoordinator', () => {
     return { post, loader, coordinator };
   }
 
+  it('loads Chart data with the archived 1,000-record request limit', () => {
+    const { post, coordinator } = setup();
+    const registration = coordinator.registerQuestion({
+      uniqueIdPerForm: 'chart-q', questionType: FormQuestionTypesEnum.Chart,
+      dynamicDataUniqueId: 'chart-source',
+    }, 'form');
+    expect(registration?.mode).toBe('chart');
+    expect(coordinator.refresh({ instanceId: 'root', questionId: 'chart-q', filterValue: 'Region eq 2' }).status).toBe('requested');
+    expect(post.mock.calls[0]?.[1]).toMatchObject({ resultsNumber: 1000, fieldValueFilter: 'Region eq 2' });
+  });
+
   it('requests a changed expression filter once and skips an unchanged value', () => {
     const { post, coordinator } = setup();
     coordinator.register({

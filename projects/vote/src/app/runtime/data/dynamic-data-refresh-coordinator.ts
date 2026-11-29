@@ -11,7 +11,7 @@ import {
   type DynamicDataQuestionRuntimeRegistration,
 } from './dynamic-data-question-runtime';
 
-export type DynamicDataQuestionMode = 'autocomplete' | 'sku-initial-list' | 'retail-audit-autocomplete';
+export type DynamicDataQuestionMode = 'autocomplete' | 'sku-initial-list' | 'retail-audit-autocomplete' | 'chart';
 
 export interface DynamicDataQuestionRegistration {
   readonly questionId: string;
@@ -58,7 +58,7 @@ export class DynamicDataRefreshCoordinator implements OnDestroy {
     return registration;
   }
 
-  /** Registers DynamicAnswer, SkuCount_Dynamic and RetailAudit data sources from one form. */
+  /** Registers DynamicAnswer, SkuCount_Dynamic, RetailAudit and Chart data sources from one form. */
   registerQuestions(
     questions: readonly DynamicDataQuestionRegistrationSource[],
     formGuid: string,
@@ -110,7 +110,10 @@ export class DynamicDataRefreshCoordinator implements OnDestroy {
       fieldValueFilter: filterValue,
       searchText: registration.initialSearchText ?? '',
     };
-    if (!this.loader.search(context)) return { status: 'inactive-instance', questionId };
+    const accepted = registration.mode === 'chart'
+      ? this.loader.loadChartData(context)
+      : this.loader.search(context);
+    if (!accepted) return { status: 'inactive-instance', questionId };
 
     this.lastFilters.set(key, filterValue);
     return { status: 'requested', questionId };

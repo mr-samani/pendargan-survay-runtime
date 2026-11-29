@@ -17,7 +17,7 @@ export interface DynamicDataQuestionRuntimeRegistration {
   readonly questionId: string;
   readonly dynamicDataUniqueId: string;
   readonly formGuid: string;
-  readonly mode: 'autocomplete' | 'sku-initial-list' | 'retail-audit-autocomplete';
+  readonly mode: 'autocomplete' | 'sku-initial-list' | 'retail-audit-autocomplete' | 'chart';
 }
 
 /** Builds a registration from the actual form-question DTO; unsupported types are ignored. */
@@ -38,6 +38,9 @@ export function createDynamicDataQuestionRegistration(
       break;
     case FormQuestionTypesEnum.RetailAudit:
       mode = 'retail-audit-autocomplete';
+      break;
+    case FormQuestionTypesEnum.Chart:
+      mode = 'chart';
       break;
     default:
       return undefined;

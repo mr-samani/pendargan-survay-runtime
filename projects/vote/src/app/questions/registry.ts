@@ -55,6 +55,8 @@ export const REGISTRED_QUESTIONS = createQuestionRendererRegistry({
     import('./MatrixDynamic/MatrixDynamic').then((module) => module.MatrixDynamic),
   [FormQuestionTypesEnum.HtmlFrame]: () =>
     import('./HtmlFrame/HtmlFrame').then((module) => module.HtmlFrame),
+  [FormQuestionTypesEnum.Chart]: () =>
+    import('./Chart/Chart').then((module) => module.Chart),
 
   [FormQuestionTypesEnum.UniqueSelectWithImageOptions]: () =>
     import('./UniqueSelect/UniqueSelect').then((module) => module.UniqueSelect),
@@ -120,4 +122,5 @@ export const SUPPORTED_QUESTION_RENDERER_TYPES = Object.freeze([
   FormQuestionTypesEnum.RecordsOtherForms,
   FormQuestionTypesEnum.OpenPopUpSection,
   FormQuestionTypesEnum.HtmlFrame,
+  FormQuestionTypesEnum.Chart,
 ] as const);

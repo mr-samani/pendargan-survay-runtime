@@ -8,6 +8,7 @@ import {
 } from './dynamic-data-request-registry';
 import {
   createDynamicAutocompleteRequest,
+  createDynamicChartRequest,
   createDynamicSkuInitialListRequest,
   DynamicAutocompleteRequestContext,
   DynamicOptionAutocompleteRequest,
@@ -96,6 +97,11 @@ export class DynamicDataHttpLoader implements OnDestroy {
 
   search(context: DynamicDataLoaderContext): boolean {
     const request = createDynamicAutocompleteRequest(context);
+    return this.load(context.instanceId, context.questionId, request);
+  }
+
+  loadChartData(context: DynamicDataLoaderContext): boolean {
+    const request = createDynamicChartRequest(context);
     return this.load(context.instanceId, context.questionId, request);
   }
 

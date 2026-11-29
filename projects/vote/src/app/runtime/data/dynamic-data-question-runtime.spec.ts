@@ -42,6 +42,15 @@ describe('dynamic-data-question-runtime', () => {
     }, 'form-guid')).toEqual({ questionId: 'retail-id', dynamicDataUniqueId: 'retail-catalog', formGuid: 'form-guid', mode: 'retail-audit-autocomplete' });
   });
 
+  it('registers Chart as a dedicated dynamic-data mode', () => {
+    expect(createDynamicDataQuestionRegistration({
+      uniqueIdPerForm: 'chart-id', questionType: FormQuestionTypesEnum.Chart,
+      dynamicDataUniqueId: 'chart-source',
+    }, 'form-guid')).toEqual({
+      questionId: 'chart-id', dynamicDataUniqueId: 'chart-source', formGuid: 'form-guid', mode: 'chart',
+    });
+  });
+
   it('ignores unsupported or incomplete DTOs instead of registering malformed requests', () => {
     expect(createDynamicDataQuestionRegistration({
       questionType: FormQuestionTypesEnum.UniqueSelect,

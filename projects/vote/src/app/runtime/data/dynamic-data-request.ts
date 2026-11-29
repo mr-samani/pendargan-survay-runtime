@@ -3,7 +3,7 @@ export interface DynamicOptionAutocompleteRequest {
   readonly fieldToSearchIn: '' | 'DynamicExpression';
   readonly fieldValueFilter: string;
   readonly searchText: string;
-  readonly resultsNumber: 500;
+  readonly resultsNumber: number;
   readonly formGuid: string;
   readonly recordIdArrayToGet: readonly string[] | undefined;
   readonly searchWithoutSpace: true;
@@ -65,4 +65,14 @@ export function parseDynamicRecordIds(value: string): readonly string[] {
     .split(/،|,/)
     .map((item) => item.trim().replace(/ /g, ''))
     .filter(Boolean));
+}
+
+/** Archived Chart renderer requests up to 1,000 dynamic records per refresh. */
+export function createDynamicChartRequest(
+  context: DynamicAutocompleteRequestContext,
+): DynamicOptionAutocompleteRequest {
+  return Object.freeze({
+    ...createDynamicAutocompleteRequest(context),
+    resultsNumber: 1000,
+  });
 }

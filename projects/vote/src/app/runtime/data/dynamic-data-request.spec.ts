@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createDynamicAutocompleteRequest,
+  createDynamicChartRequest,
   createDynamicSkuInitialListRequest,
   parseDynamicRecordIds,
 } from './dynamic-data-request';
@@ -39,6 +40,16 @@ describe('dynamic data request builders', () => {
     expect(request.fieldToSearchIn).toBe('');
     expect(request.fieldValueFilter).toBe('  ');
     expect(request.searchText).toBe('');
+  });
+
+  it('uses the archived 1,000-record limit for Chart requests', () => {
+    expect(createDynamicChartRequest({
+      dynamicDataUniqueId: 'chart-source', formGuid: 'form-guid', fieldValueFilter: 'Region eq 2',
+    })).toMatchObject({
+      dynamicDataUniqueId: 'chart-source', formGuid: 'form-guid',
+      fieldToSearchIn: 'DynamicExpression', fieldValueFilter: 'Region eq 2',
+      searchText: '', resultsNumber: 1000,
+    });
   });
 
   it('converts Arabic and English comma-separated SKU record IDs to trimmed values', () => {
