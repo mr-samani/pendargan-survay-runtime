@@ -118,6 +118,6 @@ export const SUPPORTED_QUESTION_RENDERER_TYPES = Object.freeze([
   FormQuestionTypesEnum.RetailAudit,
   FormQuestionTypesEnum.Group,
   FormQuestionTypesEnum.RecordsOtherForms,
-  FormQuestionTypesEnum.Popup,
+  FormQuestionTypesEnum.OpenPopUpSection,
   FormQuestionTypesEnum.HtmlFrame,
 ] as const);
