@@ -78,7 +78,7 @@ export function buildRetailAuditChildTree(
           .filter((item): item is RetailAuditChildNode => item !== undefined)
       : [];
     const runtimeVisibility = question.runtimeVisibility?.();
-    const isVisible = runtimeVisibility ?? question.canShow?.() ?? true;
+    const isVisible = runtimeVisibility === undefined ? (question.canShow?.() ?? true) === true : runtimeVisibility;
     return Object.freeze({
       questionId: id,
       sourceId: question.uniqueId ?? undefined,
@@ -88,7 +88,7 @@ export function buildRetailAuditChildTree(
       isRequired: question.isRequired === true,
       isActive: question.isActive !== false,
       isVisible,
-      dontShow: prior?.['dontShow'] === true || question.dontShow === true,
+      dontShow: prior?.['dontShow'] === true,
       endForm: prior?.['endForm'] === true || question.runtimeEndForm?.() === true,
       answer: toAnswerValue(rawAnswer),
       selectedOptionIds: Object.freeze(readSelectedOptions(prior, rawAnswer, question)),

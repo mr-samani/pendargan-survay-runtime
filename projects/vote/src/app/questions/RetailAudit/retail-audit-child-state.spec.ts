@@ -50,7 +50,7 @@ describe('RetailAudit isolated child-answer state', () => {
   });
   it('hides and validates required child questions ended by the current runtime projection', () => {
     const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
-    const endedLeaf = { ...question('ended', 'retail', FormQuestionTypesEnum.ShortText), runtimeEndForm: () => true };
+    const endedLeaf = { ...question('ended', 'retail', FormQuestionTypesEnum.ShortText), runtimeEndForm: () => true } as unknown as QuestionModel;
     const tree = buildRetailAuditChildTree(root, [endedLeaf]);
     expect(flattenRetailAuditChildRows(tree)).toEqual([]);
     expect(validateRetailAuditChildTree(tree)).toBe(true);
