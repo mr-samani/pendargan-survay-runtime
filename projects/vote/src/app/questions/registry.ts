@@ -77,7 +77,7 @@ export const REGISTRED_QUESTIONS = createQuestionRendererRegistry({
     import('./Group/Group').then((module) => module.Group),
   [FormQuestionTypesEnum.RecordsOtherForms]: () =>
     import('./RecordsOtherForms/RecordsOtherForms').then((module) => module.RecordsOtherForms),
-  [FormQuestionTypesEnum.Popup]: () =>
+  [FormQuestionTypesEnum.OpenPopUpSection]: () =>
     import('./Popup/Popup').then((module) => module.Popup),
 });
 

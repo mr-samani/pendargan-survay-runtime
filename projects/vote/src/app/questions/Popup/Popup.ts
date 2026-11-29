@@ -17,15 +17,13 @@ export class Popup extends QuestionBase {
     const sectionId = question.settings?.['formSectionUniqueId'] ?? question.formSectionUniqueId;
     return projectPopupSectionQuestions(this.vote.questions.filter(item =>
       item.formSectionUniqueId === sectionId && !item.parentUniqueId
-    ).map(item => ({
-      model: item,
+    ), item => ({
       questionType: item.questionType,
       isActive: item.isActive === true,
-      dontShow: item.dontShow === true,
       runtimeVisibility: item.runtimeVisibility(),
       legacyVisibility: item.canShow() === true,
       runtimeEndForm: item.runtimeEndForm(),
-    }))).map(item => item.model);
+    }));
   });
 
   open(): void {
@@ -45,7 +43,6 @@ export class Popup extends QuestionBase {
     const invalid = hasInvalidRequiredPopupQuestion(children.map(child => ({
       questionType: child.questionType,
       isActive: child.isActive === true,
-      dontShow: child.dontShow === true,
       runtimeVisibility: child.runtimeVisibility(),
       legacyVisibility: child.canShow() === true,
       runtimeEndForm: child.runtimeEndForm(),
