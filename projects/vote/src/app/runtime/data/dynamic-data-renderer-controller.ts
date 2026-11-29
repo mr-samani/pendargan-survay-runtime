@@ -25,7 +25,7 @@ import {
 import type { DynamicDataRequestState } from './dynamic-data-request-registry';
 
 export type DynamicDataRendererRegistration = DynamicDataQuestionRuntimeRegistration & {
-  readonly mode: 'autocomplete' | 'sku-initial-list' | 'retail-audit-autocomplete';
+  readonly mode: 'autocomplete' | 'sku-initial-list' | 'retail-audit-autocomplete' | 'chart';
 };
 
 export interface DynamicDataRendererOptions {
