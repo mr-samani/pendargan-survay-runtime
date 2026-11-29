@@ -22,7 +22,7 @@ The adapter and host are covered with structural TUS client doubles. A real requ
 
 Progress notifications increment Angular signals so the controls refresh correctly in zoneless mode. Upload completion and removal dispatch through `RendererRuntimeSessionBridge` into the originating answer instance, even if a SectionLoop navigation occurred while the upload was running.
 
-The host exposes the browser voice recorder, sends its resulting audio file through the same TUS runtime using `voiceRecordToken`, and adds the completed `voiceRecordFileIdUnique` reference to submission metadata.
+The host exposes the browser voice recorder, sends its resulting audio file through the same TUS runtime using `voiceRecordToken`, and adds the completed `voiceRecordFileIdUnique` reference to submission metadata. The legacy filename and MIME contract is preserved (`recorded_voice_{pollUniqueId}.ogg`, `audio/ogg`) even when the browser MediaRecorder internally produces WebM/Opus bytes.
 
 ## Answer restore and submission
 
