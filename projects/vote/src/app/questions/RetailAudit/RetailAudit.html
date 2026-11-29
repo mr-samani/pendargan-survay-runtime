@@ -71,6 +71,17 @@
           </label>
           @if (isContainer(row.node)) {
             <small class="container-hint">{{ 'Group' | translate }}</small>
+          } @else if (isSkuCount(row.node)) {
+            <div class="sku-count-child">
+              @for (sku of skuCountRows(row.node); track sku.questionOptionUniqueId) {
+                <label class="sku-count-row">
+                  <span>{{ sku.answerTitle }}</span>
+                  <input type="number" min="0" step="any" inputmode="decimal"
+                    [value]="sku.total ?? ''" [disabled]="disabled()"
+                    (input)="updateSkuCountTotal(row.node.questionId, sku.questionOptionUniqueId, $any($event.target).value)" />
+                </label>
+              }
+            </div>
           } @else if (isPriority(row.node)) {
             <div class="child-options priority-options">
               @for (option of row.node.options; track option.id) {
@@ -151,11 +162,16 @@
           } @else if (isRating(row.node)) {
             <div class="rating-options" role="group" [attr.aria-label]="row.node.title">
               @for (step of ratingSteps(row.node); track step) {
-                <button type="button" [disabled]="disabled()" [attr.aria-pressed]="isValueSelected(row.node, step)"
+                <button type="button" [disabled]="disabled()" [class.filled]="isRatingStepFilled(row.node, step)"
+                  [attr.aria-pressed]="isRatingStepFilled(row.node, step)"
                   [attr.aria-label]="'Rating ' + step"
-                  (click)="setScaleValue(row.node.questionId, step)">★</button>
+                  (click)="setScaleValue(row.node.questionId, step)">{{ ratingGlyph(row.node) }}</button>
               }
             </div>
+            @if (!row.node.isRequired && row.node.answer !== null && row.node.answer !== '') {
+              <button type="button" class="clear-child-value" [disabled]="disabled()"
+                (click)="clearChildValue(row.node.questionId)">{{ 'ClearAnswer' | translate }}</button>
+            }
           } @else if (isRetailAuditEditorSupported(row.node)) {
             <input [id]="'retail-child-' + row.node.questionId" [type]="inputType(row.node)"
               [value]="row.node.answer ?? ''" [disabled]="disabled()"

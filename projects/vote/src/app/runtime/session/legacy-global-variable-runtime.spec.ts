@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+import { cleanUpLegacyFormula } from './legacy-formula-normalizer';
 import {
   appendLegacyQueryParameterValues,
+  createLegacyGlobalVariablePlans,
+  prepareLegacyFormulaExpression,
   evaluateLegacyGlobalVariablesForQuestion,
   toLegacyGlobalVariableExpressionValues,
   type LegacyGlobalVariablePlan,
@@ -124,3 +127,34 @@ describe('evaluateLegacyGlobalVariablesForQuestion', () => {
     ]);
   });
 
+
+describe('legacy formula preprocessing integration', () => {
+  it('builds source-ordered immutable global-variable plans with normalized expressions and previous values', () => {
+    const plans = createLegacyGlobalVariablePlans({
+      globalVariables: [
+        { id: 'gv1', title: 'First', expression: '@Q1.Number + 1', source: {}, formQuestionUniqueId: 'q1', isActive: true },
+        { id: 'gv2', title: 'Second', expression: '[%First%] * 2', source: {}, formQuestionUniqueId: 'q2', isActive: false },
+      ],
+    }, { gv1: 10 });
+    expect(plans.map(item => item.id)).toEqual(['gv1', 'gv2']);
+    expect(plans[0].variables).toContain('Q1.Number');
+    expect(plans[0].previousResult).toBe(10);
+    expect(plans[1].variables).toContain('[%First%]');
+    expect(plans[1].isActive).toBe(false);
+    expect(Object.isFrozen(plans)).toBe(true);
+    expect(Object.isFrozen(plans[0])).toBe(true);
+  });
+
+
+  it('prepares a normalized expression and its dependency tokens as one plan input', () => {
+    const result = prepareLegacyFormulaExpression('@Q1.Number >= 10 && [%Region%] == "north"');
+    expect(result.expression).toBe(cleanUpLegacyFormula('@Q1.Number >= 10 && [%Region%] == "north"'));
+    expect(result.variables).toContain('Q1.Number');
+    expect(result.variables).toContain('[%Region%]');
+  });
+
+  it('uses the source-aligned normalizer by default for query parameter titles and values', () => {
+    const result = appendLegacyQueryParameterValues([], { city: 'Tehran' });
+    expect(result).toEqual([{ title: cleanUpLegacyFormula('city'), result: cleanUpLegacyFormula('Tehran') }]);
+  });
+});

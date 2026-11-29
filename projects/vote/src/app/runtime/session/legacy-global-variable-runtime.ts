@@ -1,8 +1,22 @@
-import type { SurveyGlobalVariableDefinition } from '../definition/definition.types';
+import type { SurveyDefinition, SurveyGlobalVariableDefinition } from '../definition/definition.types';
+import { cleanUpLegacyFormula } from './legacy-formula-normalizer';
+import { splitLegacyFormulaVariables } from './legacy-formula-compatibility';
 import {
   replaceLegacyFormulaValues,
   type LegacyFormulaDiagnostic,
 } from './legacy-formula-compatibility';
+
+/** Applies the exact archived cleanup + space-token split before a formula is planned. */
+export function prepareLegacyFormulaExpression(source: string): {
+  readonly expression: string;
+  readonly variables: readonly string[];
+} {
+  const expression = cleanUpLegacyFormula(source);
+  return Object.freeze({
+    expression,
+    variables: splitLegacyFormulaVariables(expression),
+  });
+}
 
 export interface LegacyGlobalVariablePlan extends Pick<
   SurveyGlobalVariableDefinition,
@@ -11,6 +25,27 @@ export interface LegacyGlobalVariablePlan extends Pick<
   /** Tokens produced by the legacy cleanUpFormula + splitFormulaBySpace pipeline. */
   readonly variables: readonly string[];
   readonly previousResult?: unknown;
+}
+
+/** Builds immutable, source-ordered evaluation plans from the compiled survey definition. */
+export function createLegacyGlobalVariablePlans(
+  definition: Pick<SurveyDefinition, 'globalVariables'>,
+  previousResults: Readonly<Record<string, unknown>> = Object.freeze({}),
+): readonly LegacyGlobalVariablePlan[] {
+  return Object.freeze(definition.globalVariables.map((variable) => {
+    const prepared = prepareLegacyFormulaExpression(variable.expression);
+    return Object.freeze({
+      id: variable.id,
+      title: variable.title,
+      expression: prepared.expression,
+      variables: prepared.variables,
+      formQuestionUniqueId: variable.formQuestionUniqueId,
+      isActive: variable.isActive,
+      ...(Object.prototype.hasOwnProperty.call(previousResults, variable.id)
+        ? { previousResult: previousResults[variable.id] }
+        : {}),
+    });
+  }));
 }
 
 export interface LegacyGlobalVariableResult {
@@ -111,7 +146,7 @@ export interface LegacyQueryParameterValue {
 export function appendLegacyQueryParameterValues(
   existing: readonly { readonly title: string; readonly result?: unknown }[],
   queryParameters: Readonly<Record<string, string>>,
-  normalize: (value: string) => string,
+  normalize: (value: string) => string = cleanUpLegacyFormula,
 ): readonly LegacyQueryParameterValue[] {
   const result: LegacyQueryParameterValue[] = existing.map((item) => ({
     title: item.title,

@@ -50,6 +50,8 @@
   min-width: 38px; min-height: 38px; border: 1px solid var(--input-border, #cbd5e1);
   border-radius: 8px; background: transparent; color: inherit; cursor: pointer;
 }
+.rating-options button { font-size: 1.25rem; line-height: 1; }
+.rating-options button.filled { color: var(--primary-color, #0078d4); }
 .scale-options button[aria-pressed="true"], .rating-options button[aria-pressed="true"] {
   border-color: var(--primary-color, #0078d4); background: var(--primary-color, #0078d4);
   color: white;
@@ -73,3 +75,7 @@
 }
 .emoji-option:disabled { opacity: .55; cursor: not-allowed; }
 .clear-child-value { justify-self: start; }
+
+.sku-count-child { display: grid; gap: 8px; }
+.sku-count-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(6rem, 10rem); align-items: center; gap: 12px; }
+@media (max-width: 420px) { .sku-count-row { grid-template-columns: 1fr; } }

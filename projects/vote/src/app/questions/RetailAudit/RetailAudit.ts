@@ -13,8 +13,9 @@ import { resolveSurveyVisibility } from '../../runtime/visibility/visibility-eng
 import { resolveLegacyGlobalVariableText } from '../../runtime/session/legacy-global-variable-text';
 import { DynamicDataRefreshCoordinator } from '../../runtime/data/dynamic-data-refresh-coordinator';
 import {
-  buildRetailAuditChildTree, flattenRetailAuditChildRows, isRetailAuditChildChoice,
+  buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildChoice,
   isRetailAuditChildEditorSupported, isRetailAuditChildInputType, isRetailAuditChildLongText,
+  isRetailAuditChildSkuCount, getRetailAuditSkuCountRows, updateRetailAuditSkuCountRows,
   isRetailAuditChildMultiChoice, isRetailAuditChildPriority, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
   type RetailAuditChildNode,
   type RetailAuditChildFormulaProjection,
@@ -197,6 +198,14 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     this.updateDraft(questionId, selected.join(','), selected);
   }
   isLongText(node: RetailAuditChildNode): boolean { return isRetailAuditChildLongText(node); }
+  isSkuCount(node: RetailAuditChildNode): boolean { return isRetailAuditChildSkuCount(node); }
+  skuCountRows(node: RetailAuditChildNode) { return getRetailAuditSkuCountRows(node); }
+  updateSkuCountTotal(questionId: string, optionId: string, raw: string): void {
+    const node = this.editorRows().find((row) => row.node.questionId === questionId)?.node;
+    if (!node) return;
+    const total = raw.trim() === '' ? null : Number.isFinite(Number(raw)) ? Number(raw) : null;
+    this.updateDraft(questionId, updateRetailAuditSkuCountRows(node, optionId, total) as unknown as AnswerValue, []);
+  }
   isRetailAuditEditorSupported(node: RetailAuditChildNode): boolean { return isRetailAuditChildEditorSupported(node); }
   inputType(node: RetailAuditChildNode): string { return isRetailAuditChildInputType(node); }
   isPointSlider(node: RetailAuditChildNode): boolean {
@@ -218,7 +227,11 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
       : this.buildSteps(node, 1, 5);
   }
   ratingSteps(node: RetailAuditChildNode): readonly number[] {
-    return this.buildSteps(node, 1, 5);
+    return this.buildSteps(node, 0, 100);
+  }
+  ratingGlyph(node: RetailAuditChildNode): string { return getRetailAuditRatingGlyph(node); }
+  isRatingStepFilled(node: RetailAuditChildNode, step: number): boolean {
+    return isRetailAuditRatingStepFilled(node, step);
   }
   numericValue(node: RetailAuditChildNode): number {
     const value = Number(node.answer);

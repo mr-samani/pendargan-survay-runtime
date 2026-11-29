@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { FormQuestionTypesEnum } from '@service-proxies/models';
 import type { QuestionModel } from '../models/question';
+import type { AnswerValue } from '../../runtime/state/answer-state.types';
 import {
-  buildRetailAuditChildTree, flattenRetailAuditChildRows, isRetailAuditChildEditorSupported,
-  isRetailAuditChildInputType, isRetailAuditChildPriority, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
+  buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildEditorSupported,
+  isRetailAuditChildInputType, isRetailAuditChildPriority, isRetailAuditChildSkuCount,
+  getRetailAuditSkuCountRows, updateRetailAuditSkuCountRows, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
 } from './retail-audit-child-state';
 function question(uniqueId: string, parentUniqueId: string | null, questionType: FormQuestionTypesEnum): QuestionModel {
   return {
@@ -166,6 +168,67 @@ describe('RetailAudit isolated child-answer state', () => {
     const selected = updateRetailAuditChildAnswer(tree, 'emoji-form', 'happy-form', ['happy-form']);
     expect(selected[0].selectedOptionIds).toEqual(['happy-form']);
     expect(validateRetailAuditChildTree(selected)).toBe(true);
+  });
+
+  it('preserves archived Rating icon selection and cumulative fill behavior', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const rating = {
+      ...question('rating', 'retail', FormQuestionTypesEnum.Rating),
+      settings: { ratingQuestionType: 2 },
+    } as unknown as QuestionModel;
+    const tree = buildRetailAuditChildTree(root, [rating]);
+    expect(getRetailAuditRatingGlyph(tree[0])).toBe('♥');
+    expect(tree[0].minimumAnswer).toBe(0);
+    expect(tree[0].maximumAnswer).toBe(100);
+    const answered = updateRetailAuditChildAnswer(tree, 'rating-form', 4);
+    expect(isRetailAuditRatingStepFilled(answered[0], 1)).toBe(true);
+    expect(isRetailAuditRatingStepFilled(answered[0], 4)).toBe(true);
+    expect(isRetailAuditRatingStepFilled(answered[0], 5)).toBe(false);
+    expect(getRetailAuditRatingGlyph({ ...tree[0], settings: { ratingQuestionType: 1 } })).toBe('👍');
+    expect(getRetailAuditRatingGlyph({ ...tree[0], settings: { ratingQuestionType: 0 } })).toBe('★');
+  });
+
+  it('restores and edits static SkuCount child rows with the archived answer shape', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const sku = {
+      ...question('sku', 'retail', FormQuestionTypesEnum.SkuCount),
+      questionOptions: [
+        { uniqueId: 'sku-a', uniqueIdPerForm: 'sku-a-form', title: 'SKU A' },
+        { uniqueId: 'sku-b', uniqueIdPerForm: 'sku-b-form', title: 'SKU B' },
+      ],
+    } as unknown as QuestionModel;
+    const tree = buildRetailAuditChildTree(root, [sku]);
+    const node = tree[0];
+    expect(isRetailAuditChildSkuCount(node)).toBe(true);
+    expect(getRetailAuditSkuCountRows(node).map(row => ({
+      id: row.questionOptionUniqueId, title: row.answerTitle, total: row.total,
+    }))).toEqual([
+      { id: 'sku-a', title: 'SKU A', total: null },
+      { id: 'sku-b', title: 'SKU B', total: null },
+    ]);
+    expect(isRetailAuditChildEditorSupported(node)).toBe(true);
+    expect(validateRetailAuditChildTree(tree)).toBeUndefined();
+    const updatedRows = updateRetailAuditSkuCountRows(node, 'sku-a', 2.5);
+    const partiallyFilled = updateRetailAuditChildAnswer(tree, node.questionId, updatedRows as unknown as AnswerValue);
+    expect(validateRetailAuditChildTree(partiallyFilled)).toBe(false);
+    const allFilledRows = updateRetailAuditSkuCountRows(
+      { ...node, answer: updatedRows as unknown as AnswerValue }, 'sku-b', 0,
+    );
+    const complete = updateRetailAuditChildAnswer(tree, node.questionId, allFilledRows as unknown as AnswerValue);
+    expect(validateRetailAuditChildTree(complete)).toBe(true);
+  });
+
+  it('initializes advanced SkuCount rows with the legacy zero total and permits optional empty values', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const sku = {
+      ...question('sku', 'retail', FormQuestionTypesEnum.SkuCount),
+      isRequired: false,
+      settings: { skuAdvanceButtons: true },
+      questionOptions: [{ uniqueId: 'sku-a', uniqueIdPerForm: 'sku-a-form', title: 'SKU A' }],
+    } as unknown as QuestionModel;
+    const tree = buildRetailAuditChildTree(root, [sku]);
+    expect(getRetailAuditSkuCountRows(tree[0])[0].total).toBe(0);
+    expect(validateRetailAuditChildTree(tree)).toBeUndefined();
   });
 
   it('supports source-verified Matrix_Dynamic cell answer types', () => {
