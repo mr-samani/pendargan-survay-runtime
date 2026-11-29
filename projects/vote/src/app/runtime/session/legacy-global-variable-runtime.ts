@@ -1,8 +1,22 @@
 import type { SurveyGlobalVariableDefinition } from '../definition/definition.types';
+import { cleanUpLegacyFormula } from './legacy-formula-normalizer';
+import { splitLegacyFormulaVariables } from './legacy-formula-compatibility';
 import {
   replaceLegacyFormulaValues,
   type LegacyFormulaDiagnostic,
 } from './legacy-formula-compatibility';
+
+/** Applies the exact archived cleanup + space-token split before a formula is planned. */
+export function prepareLegacyFormulaExpression(source: string): {
+  readonly expression: string;
+  readonly variables: readonly string[];
+} {
+  const expression = cleanUpLegacyFormula(source);
+  return Object.freeze({
+    expression,
+    variables: splitLegacyFormulaVariables(expression),
+  });
+}
 
 export interface LegacyGlobalVariablePlan extends Pick<
   SurveyGlobalVariableDefinition,
@@ -111,7 +125,7 @@ export interface LegacyQueryParameterValue {
 export function appendLegacyQueryParameterValues(
   existing: readonly { readonly title: string; readonly result?: unknown }[],
   queryParameters: Readonly<Record<string, string>>,
-  normalize: (value: string) => string,
+  normalize: (value: string) => string = cleanUpLegacyFormula,
 ): readonly LegacyQueryParameterValue[] {
   const result: LegacyQueryParameterValue[] = existing.map((item) => ({
     title: item.title,

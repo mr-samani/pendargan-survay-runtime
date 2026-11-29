@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import { cleanUpLegacyFormula } from './legacy-formula-normalizer';
 import {
   appendLegacyQueryParameterValues,
+  prepareLegacyFormulaExpression,
   evaluateLegacyGlobalVariablesForQuestion,
   toLegacyGlobalVariableExpressionValues,
   type LegacyGlobalVariablePlan,
@@ -124,3 +126,17 @@ describe('evaluateLegacyGlobalVariablesForQuestion', () => {
     ]);
   });
 
+
+describe('legacy formula preprocessing integration', () => {
+  it('prepares a normalized expression and its dependency tokens as one plan input', () => {
+    const result = prepareLegacyFormulaExpression('@Q1.Number >= 10 && [%Region%] == "north"');
+    expect(result.expression).toBe(cleanUpLegacyFormula('@Q1.Number >= 10 && [%Region%] == "north"'));
+    expect(result.variables).toContain('Q1.Number');
+    expect(result.variables).toContain('[%Region%]');
+  });
+
+  it('uses the source-aligned normalizer by default for query parameter titles and values', () => {
+    const result = appendLegacyQueryParameterValues([], { city: 'Tehran' });
+    expect(result).toEqual([{ title: cleanUpLegacyFormula('city'), result: cleanUpLegacyFormula('Tehran') }]);
+  });
+});
