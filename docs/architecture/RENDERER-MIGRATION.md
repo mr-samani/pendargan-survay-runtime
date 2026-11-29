@@ -18,13 +18,13 @@
 - Chart currently presents a horizontal-bar data view and accessible table; it does not reproduce every archived Highcharts type (pie, gauge, spline, area) pixel-for-pixel.
 - Location supports coordinates and GPS but does not yet restore the archived interactive map/tile picker.
 - Captcha uses the BotDetect server-generated challenge and script include. A real browser challenge/validation round trip has not been executed.
-- Some specialized RetailAudit child renderers remain open.
-- FileUpload/VoiceRecord continue to use host upload/recording ports. Live CDN/Voice staging is explicitly deferred by the project owner.
+- Some specialized RetailAudit child renderers remain open; reactive option-title interpolation is implemented.
+- FileUpload/VoiceRecord continue to use host upload/recording ports. The browser path preserves archived audio/ogg metadata, both voice file IDs survive DTO construction, and KBrowser device-file cleanup runs best-effort after accepted final saves. Xamarin/native recorder integration and live CDN/Voice staging remain deferred by the project owner.
 - Payment host integration and SignalR provider are connected, but Payment remains outside the generic renderer registry pending live gateway/browser parity.
 - Exact quota policy UX, submit-result redirects/actions, live backend save/restore/ExpressionTracker round trips and full formula parser/function parity remain open.
 
 ## Verification
 
-Latest verified CI: [run 46253508252](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/46253508252) — production build and bundle attribution passed; 83 test files, 550 tests passed, 1 skipped; small/medium/large runtime profiles passed.
+Latest verified CI: [run 46257372968](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/46257372968) — production build and bundle attribution passed; 84 test files, 557 tests passed, 1 skipped; small/medium/large runtime profiles passed.
 
 Chromium E2E, live CDN/Voice staging and import-chain tracing remain deferred per owner direction.

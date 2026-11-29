@@ -49,6 +49,8 @@ import {
   SurveyFileTransferHost,
   type BrowserVoiceRecorder,
   type RecordedAudioFile,
+  cleanupLegacyKBrowserVoiceAfterFinalSave,
+  type LegacyKBrowserVoiceBridge,
 } from '../runtime/file-transfer';
 import type { AnswerValue } from '../runtime/state/answer-state.types';
 import { PaymentQuestionApiAdapter } from '../runtime/payment/payment-question-api-adapter';
@@ -297,7 +299,7 @@ export class VoteComponent implements OnInit, OnDestroy {
       const voice = this.fileTransfers.getVoiceSubmissionReference();
       return {
         ...prepared,
-        voiceRecordFileIdUnique: [{ fileUniqueId: voice.fileUniqueId, order: 0 }],
+        voiceRecordFileIdUnique: [{ fileId: voice.fileId, fileUniqueId: voice.fileUniqueId, order: 0 }],
       };
     };
     const trackingHooks: RuntimeSubmissionHooks = {
@@ -309,6 +311,15 @@ export class VoteComponent implements OnInit, OnDestroy {
       onSuccess: (response) => {
         this.markPollParticipation();
         this.trackSubmittedExpressions(response);
+        const bridge = (this.document.defaultView as (Window & {
+          appCommand?: LegacyKBrowserVoiceBridge;
+        }) | null)?.appCommand;
+        cleanupLegacyKBrowserVoiceAfterFinalSave({
+          isRecordingEnabled: this.vote.pollData?.isRecordingEnable === true,
+          isPreviewMode: this.isPaymentPreviewMode(),
+          formGuid: this.vote.formGuid,
+          bridge,
+        });
         this.navigateToSubmissionResult(response);
         hooks.onSuccess?.(response);
       },

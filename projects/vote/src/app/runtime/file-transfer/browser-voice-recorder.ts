@@ -190,8 +190,10 @@ export class BrowserVoiceRecorder {
 /** Matches the archived SaveVoteService filename convention for voice TUS uploads. */
 export function createLegacyVoiceUploadFile(blob: Blob, pollUniqueId: string): File {
   if (!pollUniqueId.trim()) throw new Error('pollUniqueId is required to name a voice recording.');
+  // The archived VoiceRecord host always submitted the .ogg filename with
+  // audio/ogg MIME metadata, regardless of the browser recorder's source MIME.
   return new File([blob], 'recorded_voice_' + pollUniqueId + '.ogg', {
-    type: blob.type || 'audio/ogg',
+    type: 'audio/ogg',
   });
 }
 

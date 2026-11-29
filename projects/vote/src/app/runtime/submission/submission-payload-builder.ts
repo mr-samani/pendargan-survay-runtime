@@ -21,7 +21,7 @@ export interface SurveySubmissionMetadata {
   readonly gpsAccuracy?: number | null;
   readonly regionUniqueId?: string | null;
   readonly expressionActions?: ExpressionActionsEnum;
-  readonly voiceRecordFileIdUnique?: readonly { readonly fileUniqueId?: string; readonly order?: number }[];
+  readonly voiceRecordFileIdUnique?: readonly { readonly fileId?: number; readonly fileUniqueId?: string; readonly order?: number }[];
   readonly completionPercentage?: number;
   readonly pollRoute?: string | null;
   readonly allocationType?: AllocationTypeEnum;
@@ -107,7 +107,7 @@ export function buildCreateVoterWithDetailsDto(
     completionPercentage: metadata.completionPercentage,
     pollRoute: metadata.pollRoute,
     voiceRecordFileIdUnique: (metadata.voiceRecordFileIdUnique ?? []).map((file) =>
-      new FileVoterAnswerDetailsDto({ fileUniqueId: file.fileUniqueId, order: file.order })),
+      new FileVoterAnswerDetailsDto({ fileId: file.fileId, fileUniqueId: file.fileUniqueId, order: file.order })),
   });
   const partialRegisterForPayment = metadata.isPartial
     ? new PartialRegisterForPaymentDto({

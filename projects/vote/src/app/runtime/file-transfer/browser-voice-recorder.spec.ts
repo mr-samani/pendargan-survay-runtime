@@ -108,7 +108,7 @@ describe('BrowserVoiceRecorder', () => {
   it('uses the archived voice-upload filename convention', () => {
     const file = createLegacyVoiceUploadFile(new Blob(['voice'], { type: 'audio/webm' }), 'poll-42');
     expect(file.name).toBe('recorded_voice_poll-42.ogg');
-    expect(file.type).toBe('audio/webm');
+    expect(file.type).toBe('audio/ogg');
     expect(() => createLegacyVoiceUploadFile(new Blob(), ' ')).toThrow();
   });
   it('queues recorded voice through the shared file-upload runtime and token metadata', () => {
