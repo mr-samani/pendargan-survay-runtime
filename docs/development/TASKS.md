@@ -111,7 +111,7 @@ Update this file in every milestone commit. A task is Done only when its stated 
 
 The project owner explicitly deferred bundle import-chain tracing, Chromium E2E setup and live CDN/Voice verification. Keep PERF-002, E2E-001 and UPLOAD-011/012 open; do not treat them as completed.
 
-1. Complete API-004/005 remaining work: exact quota decisions, submit-result/redirect actions and live backend save/restore/ExpressionTracker round trips.
+1. Complete API-004/005 remaining work: exact quota decisions, poll cookie/voice cleanup parity and live backend save/restore/ExpressionTracker round trips.
 2. Finish remaining RetailAudit specialized child renderers and Matrix option-title interpolation; preserve product-local formula and answer isolation.
 3. Complete exact Chart type visuals and Location map dialog only when required runtime/provider contracts are approved; current accessible/data-entry fallbacks remain functional.
 4. Finish legacy formula parser/function/scope parity (SESSION-002), retaining the full evaluator as the production oracle.
