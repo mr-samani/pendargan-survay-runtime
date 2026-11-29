@@ -38,3 +38,6 @@ RetailAudit product rows are identified by their row instance, not only by `iden
 ## Runtime visibility projection in the child editor
 
 The first Angular child-editor parity slice now reads `QuestionModel.runtimeVisibility` before the legacy `canShow` expression fallback, and reads `runtimeEndForm` plus `effectiveTitle`. Option visibility similarly prefers the active runtime projection over the legacy `canShow` flag. Hidden, inactive and ended nodes are omitted from the editor and do not impose required-child validation; a hidden selected option cannot satisfy a required choice. Matrix_MultiNumeric and Matrix_MultiShortText are explicitly handled as numeric/text child input types. This projection reflects the active session's visibility state; it does not yet re-run the legacy question walk separately for each selected product using that row's `retaliVariables` and child answers. That product-scoped formula context remains a parity gap.
+
+
+The child editor also has source-aligned controls for Point (bounded range slider), Point_NumericScale/NPS (configured stepped scale), and Rating (star-value selector). Numeric child values are checked against their configured minimum and maximum during product completion validation. This does not yet cover every archived child renderer or product-local formula evaluation.
