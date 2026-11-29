@@ -1,4 +1,4 @@
-import type { SurveyGlobalVariableDefinition } from '../definition/definition.types';
+import type { SurveyDefinition, SurveyGlobalVariableDefinition } from '../definition/definition.types';
 import { cleanUpLegacyFormula } from './legacy-formula-normalizer';
 import { splitLegacyFormulaVariables } from './legacy-formula-compatibility';
 import {
@@ -25,6 +25,27 @@ export interface LegacyGlobalVariablePlan extends Pick<
   /** Tokens produced by the legacy cleanUpFormula + splitFormulaBySpace pipeline. */
   readonly variables: readonly string[];
   readonly previousResult?: unknown;
+}
+
+/** Builds immutable, source-ordered evaluation plans from the compiled survey definition. */
+export function createLegacyGlobalVariablePlans(
+  definition: Pick<SurveyDefinition, 'globalVariables'>,
+  previousResults: Readonly<Record<string, unknown>> = Object.freeze({}),
+): readonly LegacyGlobalVariablePlan[] {
+  return Object.freeze(definition.globalVariables.map((variable) => {
+    const prepared = prepareLegacyFormulaExpression(variable.expression);
+    return Object.freeze({
+      id: variable.id,
+      title: variable.title,
+      expression: prepared.expression,
+      variables: prepared.variables,
+      formQuestionUniqueId: variable.formQuestionUniqueId,
+      isActive: variable.isActive,
+      ...(Object.prototype.hasOwnProperty.call(previousResults, variable.id)
+        ? { previousResult: previousResults[variable.id] }
+        : {}),
+    });
+  }));
 }
 
 export interface LegacyGlobalVariableResult {
