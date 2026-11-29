@@ -37,7 +37,7 @@ describe('buildCreateVoterWithDetailsDto', () => {
     expect(result.isValid).toBe(true);
     expect(result.dto).toBeDefined();
     const json = JSON.parse(JSON.stringify(result.dto));
-    expect(json).toMatchObject({
+    expect(json).toEqual({
       guid: 'form-guid',
       voterDetail: {
         guid: 'form-guid',
@@ -102,5 +102,39 @@ describe('buildCreateVoterWithDetailsDto', () => {
     expect(result.isValid).toBe(false);
     expect(result.dto).toBeUndefined();
     expect(result.diagnostics[0].code).toBe('SUBMISSION_ANSWER_PROJECTION_INVALID');
+  });
+
+  it('matches the complete temporary-save payload golden', () => {
+    const result = buildCreateVoterWithDetailsDto({ ...metadata, temporarySave: true }, answers());
+    expect(JSON.parse(JSON.stringify(result.dto))).toEqual({
+      guid: 'form-guid',
+      voterDetail: {
+        guid: 'form-guid', elapsedTime: 120, latitude: 35.7, longitude: 51.4, gpsAccuracy: 8,
+        regionUniqueId: 'region-child', expressionActions: ExpressionActionsEnum.SetValid,
+        completionPercentage: 75, pollRoute: 'route-token',
+        voiceRecordFileIdUnique: [{ fileUniqueId: 'recorded-audio-id', order: 0 }],
+      },
+      formSections: [], variablesLastValue: { region: 'north' },
+      allocationType: AllocationTypeEnum.FieldAllocation, temporarySave: true, acceptPreviousData: true,
+    });
+  });
+
+  it('matches the complete partial-payment payload golden', () => {
+    const result = buildCreateVoterWithDetailsDto({
+      ...metadata, isPartial: true,
+      partialPayment: { partialRegisterFormQuestionUniqueId: 'payment-question', tenantPaymentGatewayId: 'gateway-id' },
+    }, answers());
+    expect(JSON.parse(JSON.stringify(result.dto))).toEqual({
+      guid: 'form-guid',
+      voterDetail: {
+        guid: 'form-guid', elapsedTime: 120, latitude: 35.7, longitude: 51.4, gpsAccuracy: 8,
+        regionUniqueId: 'region-child', expressionActions: ExpressionActionsEnum.SetValid,
+        completionPercentage: 75, pollRoute: 'route-token',
+        voiceRecordFileIdUnique: [{ fileUniqueId: 'recorded-audio-id', order: 0 }],
+      },
+      formSections: [], variablesLastValue: { region: 'north' },
+      allocationType: AllocationTypeEnum.FieldAllocation, temporarySave: false, acceptPreviousData: true,
+      partialRegisterForPayment: { partialRegisterFormQuestionUniqueId: 'payment-question', tenantPaymentGatewayId: 'gateway-id' },
+    });
   });
 });
