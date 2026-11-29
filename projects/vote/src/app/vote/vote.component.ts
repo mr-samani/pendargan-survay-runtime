@@ -299,7 +299,7 @@ export class VoteComponent implements OnInit, OnDestroy {
         hooks.onSuccess?.(response);
       },
       onPartialSuccess: (questionId, response) => {
-        this.trackSubmittedExpressions(response.trackingCode);
+        this.trackSubmittedExpressions(response);
         hooks.onPartialSuccess?.(questionId, response);
       },
     };

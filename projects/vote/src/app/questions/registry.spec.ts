@@ -29,6 +29,11 @@ describe('registered question renderers', () => {
     for (const type of types) expect(renderers.get(type)).toBeDefined();
   });
 
+  it('registers Location as a lazy coordinate and geolocation renderer', async () => {
+    const renderer = await REGISTRED_QUESTIONS.load(FormQuestionTypesEnum.Location);
+    expect(renderer).toBeDefined();
+  });
+
   it('registers Group, RecordsOtherForms and OpenPopUpSection as lazy renderers', async () => {
     const types = [FormQuestionTypesEnum.Group, FormQuestionTypesEnum.RecordsOtherForms, FormQuestionTypesEnum.OpenPopUpSection];
     const renderers = await REGISTRED_QUESTIONS.loadMany(types);
@@ -41,7 +46,6 @@ describe('registered question renderers', () => {
       FormQuestionTypesEnum.FileUpload,
       FormQuestionTypesEnum.Payment,
       FormQuestionTypesEnum.Captcha,
-      FormQuestionTypesEnum.Location,
       FormQuestionTypesEnum.VoiceRecord,
     ];
     for (const type of unsupported) {

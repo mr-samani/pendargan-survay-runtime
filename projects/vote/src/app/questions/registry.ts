@@ -57,6 +57,8 @@ export const REGISTRED_QUESTIONS = createQuestionRendererRegistry({
     import('./HtmlFrame/HtmlFrame').then((module) => module.HtmlFrame),
   [FormQuestionTypesEnum.Chart]: () =>
     import('./Chart/Chart').then((module) => module.Chart),
+  [FormQuestionTypesEnum.Location]: () =>
+    import('./Location/Location').then((module) => module.Location),
 
   [FormQuestionTypesEnum.UniqueSelectWithImageOptions]: () =>
     import('./UniqueSelect/UniqueSelect').then((module) => module.UniqueSelect),
@@ -123,4 +125,5 @@ export const SUPPORTED_QUESTION_RENDERER_TYPES = Object.freeze([
   FormQuestionTypesEnum.OpenPopUpSection,
   FormQuestionTypesEnum.HtmlFrame,
   FormQuestionTypesEnum.Chart,
+  FormQuestionTypesEnum.Location,
 ] as const);
