@@ -103,6 +103,30 @@ describe('RetailAudit isolated child-answer state', () => {
     const invalidPoint = updateRetailAuditChildAnswer(completed, 'point-form', 101);
     expect(validateRetailAuditChildTree(invalidPoint)).toBe(false);
   });
+  it('applies scalar validators to RetailAudit child answers before marking a product complete', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const email = question('email', 'retail', FormQuestionTypesEnum.Email);
+    const masked = {
+      ...question('masked', 'retail', FormQuestionTypesEnum.CustomMaskShortText),
+      settings: { maskRegEx: '^[0-9]{4}' },
+    } as unknown as QuestionModel;
+    const numeric = {
+      ...question('numeric', 'retail', FormQuestionTypesEnum.Numeric),
+      settings: { isDecimal: true, maxDecimalDigit: 2 },
+    } as unknown as QuestionModel;
+    const tree = buildRetailAuditChildTree(root, [email, masked, numeric]);
+    const valid = updateRetailAuditChildAnswer(
+      updateRetailAuditChildAnswer(
+        updateRetailAuditChildAnswer(tree, 'email-form', 'person@example.com'),
+        'masked-form', '1234',
+      ),
+      'numeric-form', 12.34,
+    );
+    expect(validateRetailAuditChildTree(valid)).toBe(true);
+    expect(validateRetailAuditChildTree(updateRetailAuditChildAnswer(valid, 'email-form', 'not-an-email'))).toBe(false);
+    expect(validateRetailAuditChildTree(updateRetailAuditChildAnswer(valid, 'masked-form', '12ab'))).toBe(false);
+    expect(validateRetailAuditChildTree(updateRetailAuditChildAnswer(valid, 'numeric-form', 12.345))).toBe(false);
+  });
   it('supports source-verified Matrix_Dynamic cell answer types', () => {
     const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
     const numeric = question('numeric-cell', 'retail', FormQuestionTypesEnum.Matrix_MultiNumeric);

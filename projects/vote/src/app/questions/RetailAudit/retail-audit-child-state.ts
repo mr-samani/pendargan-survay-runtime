@@ -230,11 +230,6 @@ function matchesQuestion(saved: Record<string, unknown>, question: QuestionModel
 }
 function projected(source: Readonly<Record<string, boolean>> | undefined, ...keys: (string | undefined)[]): boolean | undefined { for (const key of keys) if (key && Object.prototype.hasOwnProperty.call(source ?? {}, key)) return source![key]; return undefined; }
 function projectedText(source: Readonly<Record<string, string>> | undefined, ...keys: (string | undefined)[]): string | undefined { for (const key of keys) if (key && Object.prototype.hasOwnProperty.call(source ?? {}, key)) return source![key]; return undefined; }
-function isNumericAnswerType(type: FormQuestionTypesEnum | undefined): boolean {
-  return type === FormQuestionTypesEnum.Numeric || type === FormQuestionTypesEnum.Point ||
-    type === FormQuestionTypesEnum.Point_NumericScale || type === FormQuestionTypesEnum.NPS ||
-    type === FormQuestionTypesEnum.Rating || type === FormQuestionTypesEnum.Matrix_MultiNumeric;
-}
 function defaultMinimum(type: FormQuestionTypesEnum | undefined): number | undefined {
   if (type === FormQuestionTypesEnum.Point) return 0;
   if (type === FormQuestionTypesEnum.Point_NumericScale || type === FormQuestionTypesEnum.Rating) return 1;
