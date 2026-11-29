@@ -36,6 +36,7 @@ import {
   RuntimeSubmissionCoordinator,
   type RuntimeSubmissionHooks,
   type RuntimeSubmissionOutcome,
+  type RuntimeSubmissionApiResponse,
 } from '../runtime/submission/runtime-submission-coordinator';
 import type { SurveySubmissionMetadata } from '../runtime/submission/submission-payload-builder';
 import type { SurveyDefinition } from '../runtime/definition/definition.types';
@@ -55,6 +56,7 @@ import { PAYMENT_SIGNALR_CONNECTOR, PAYMENT_SIGNALR_EVENT, parsePaymentSignalRSt
 import { AppConsts } from '../../core/models/app-consts';
 import { ExpressionTrackingService } from '../runtime/submission/expression-tracking.service';
 import { buildExpressionTrackingPayload } from '../runtime/submission/expression-tracking-payload';
+import { formatRuntimeSubmissionError } from '../runtime/submission/runtime-submission-error';
 import type { QuestionModel } from '../questions/models/question';
 
 @Component({
@@ -293,7 +295,7 @@ export class VoteComponent implements OnInit, OnDestroy {
     const trackingHooks: RuntimeSubmissionHooks = {
       ...hooks,
       onSuccess: (response) => {
-        this.trackSubmittedExpressions(response.trackingCode);
+        this.trackSubmittedExpressions(response);
         hooks.onSuccess?.(response);
       },
       onPartialSuccess: (questionId, response) => {
@@ -319,7 +321,7 @@ export class VoteComponent implements OnInit, OnDestroy {
   }
 
 
-  private trackSubmittedExpressions(trackingCode?: string | null): void {
+  private trackSubmittedExpressions(response: RuntimeSubmissionApiResponse): void {
     const definition = this.runtimeDefinition;
     const session = this.runtimeBridge.session;
     if (!definition || !session) return;
@@ -332,8 +334,8 @@ export class VoteComponent implements OnInit, OnDestroy {
         formUniqueId: this.vote.formUniqueId,
         tenantId: this.vote.tenantId ?? Number.NaN,
         identificationCode: this.vote.identificationCode,
-        voterSequantialUniqueId: this.vote.voterSequentialUniqueId,
-        trackingCode,
+        voterSequantialUniqueId: this.vote.voterSequentialUniqueId ?? response.mainVoterSequentialUniqueId ?? undefined,
+        trackingCode: response.trackingCode,
       },
     );
     if (!payload) return;
@@ -344,6 +346,10 @@ export class VoteComponent implements OnInit, OnDestroy {
 
   get isRuntimeReady(): boolean {
     return !!this.runtimeDefinition && !!this.runtimeBridge.session;
+  }
+
+  get canSaveTemporary(): boolean {
+    return this.vote.allowSaveTempVoter === true;
   }
 
   /** Final submission uses the same canonical payload/API path as payment partial saves. */
@@ -358,7 +364,7 @@ export class VoteComponent implements OnInit, OnDestroy {
 
   private async runHostSubmission(temporarySave: boolean): Promise<void> {
     if (this.submissionBusy()) return;
-    if (!this.isRuntimeReady || !this.vote.formGuid) {
+    if (!this.isRuntimeReady || !this.vote.formGuid || (temporarySave && !this.canSaveTemporary)) {
       this.submissionPhase.set('failed');
       this.submissionMessage.set('The survey runtime is not ready for submission.');
       return;
@@ -384,7 +390,7 @@ export class VoteComponent implements OnInit, OnDestroy {
       this.submissionPhase.set('failed');
       this.submissionMessage.set(outcome.status === 'rejected'
         ? outcome.reason
-        : outcome.error.message || 'The server could not save your response.');
+        : formatRuntimeSubmissionError(outcome.error));
     } catch (error) {
       this.submissionPhase.set('failed');
       this.submissionMessage.set(error instanceof Error ? error.message : 'The server could not save your response.');

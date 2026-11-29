@@ -46,6 +46,7 @@ export class VoteService {
   tenantId?: number;
   identificationCode?: number;
   voterSequentialUniqueId?: string;
+  allowSaveTempVoter = false;
   questions: QuestionModel[] = [];
   retailAuditFormulaContextFactory?: () => RetailAuditFormulaContextBase | undefined;
   retailAuditFormulaEvaluator?: (context: SurveyFormulaEvaluationContext) => SurveyFullEvaluationResult;
@@ -84,6 +85,7 @@ export class VoteService {
     this.pollUniqueId = resp.poll?.uniqueId ?? '';
     this.formUniqueId = resp.poll?.formUniqueId ?? '';
     this.tenantId = resp.poll?.tenantId;
+    this.allowSaveTempVoter = resp.poll?.allowSaveTempVoter === true;
     this.runtimeEffectsByInstance.set(Object.freeze({}));
     this.paymentQuestionLocks.clear();
     this.activeRuntimeAnswerInstanceId.set('root');

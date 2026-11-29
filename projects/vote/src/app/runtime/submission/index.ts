@@ -8,3 +8,4 @@ export * from './runtime-submission-coordinator';
 export * from './runtime-submission-coordinator';
 export * from './expression-tracking-payload';
 export * from './expression-tracking.service';
+export * from './runtime-submission-error';
