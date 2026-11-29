@@ -14,13 +14,13 @@ const definition: SurveyDefinition = {
       source: { expressionReplacedText: 'answer > 1' },
       expressionText: 'Q1 > 1', targetType: ExpressionTargetsEnum.Question,
       targetKey: 'question-1', actionType: ExpressionActionsEnum.Hide,
-      formExpressionType: FormExpressionTypeEnum.Question, isActive: true,
+      formExpressionType: FormExpressionTypeEnum.InsideForm, isActive: true,
     },
     {
       id: 'unsupported', source: {}, expressionText: 'true',
       targetType: ExpressionTargetsEnum.Question, targetKey: 'question-2',
       actionType: ExpressionActionsEnum.MakeRequired,
-      formExpressionType: FormExpressionTypeEnum.Question, isActive: true,
+      formExpressionType: FormExpressionTypeEnum.InsideForm, isActive: true,
     },
   ],
 };
@@ -30,13 +30,13 @@ const evaluation = {
     {
       expressionId: 'hide-id', formulaId: 'hide-id',
       actionType: ExpressionActionsEnum.Hide, targetType: ExpressionTargetsEnum.Question,
-      targetKey: 'question-1', formExpressionType: FormExpressionTypeEnum.Question,
+      targetKey: 'question-1', formExpressionType: FormExpressionTypeEnum.InsideForm,
       value: true, conditionMet: true,
     },
     {
       expressionId: 'unsupported', formulaId: 'unsupported',
       actionType: ExpressionActionsEnum.MakeRequired, targetType: ExpressionTargetsEnum.Question,
-      targetKey: 'question-2', formExpressionType: FormExpressionTypeEnum.Question,
+      targetKey: 'question-2', formExpressionType: FormExpressionTypeEnum.InsideForm,
       value: true, conditionMet: true,
     },
   ],
