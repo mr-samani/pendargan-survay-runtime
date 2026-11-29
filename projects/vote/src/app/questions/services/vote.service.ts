@@ -14,6 +14,8 @@ import {
 import { FormulaEngineService } from 'ngx-exp-parser';
 import type { ExpressionModel } from '../models/Expression';
 import type { SurveyDefinition } from '../../runtime/definition/definition.types';
+import { projectPollQuota } from '../../runtime/quota/poll-quota-projection';
+import type { AnswerCommand } from '../../runtime/state/answer-state.types';
 import type { SurveyFormulaEvaluationContext } from '../../runtime/session/concrete-runtime-projector';
 import type { RetailAuditFormulaContextBase } from '../../runtime/session/retail-audit-product-formula-context';
 import type { SurveyFullEvaluationResult } from '../../runtime/definition/full-evaluator';
@@ -183,7 +185,7 @@ export class VoteService {
    * Call after every accepted session transition (create, answer dispatch, or navigation).
    * This adapter does not mutate canonical session answer state.
    */
-  synchronizeRuntimeSession(session: SurveyRuntimeSessionSnapshot, definition?: SurveyDefinition): void {
+  synchronizeRuntimeSession(session: SurveyRuntimeSessionSnapshot, definition?: SurveyDefinition): readonly Extract<AnswerCommand, { type: 'toggle-option' }>[] {
     const page = getCurrentSurveyRuntimePage(session);
     const instanceId = page?.answerInstanceId ?? 'root';
 
@@ -205,6 +207,47 @@ export class VoteService {
       session.projection.dynamicFilterUpdates ?? [],
     );
     this.activateRuntimeAnswerInstance(instanceId);
+
+    if (!definition) return Object.freeze([]);
+    const selectedOptionIdsByQuestion: Record<string, readonly string[]> = Object.create(null);
+    const activeAnswers = session.answers.instances[instanceId] ?? {};
+    for (const question of definition.questions) {
+      selectedOptionIdsByQuestion[question.id] = activeAnswers[question.id]?.selectedOptionIds ?? [];
+    }
+    const quota = projectPollQuota(definition, session.projection.evaluation.formulaResults, selectedOptionIdsByQuestion);
+    const quotaOptionIds = new Set(definition.expressions
+      .filter((expression) => expression.formExpressionType === FormExpressionTypeEnum.PollQuota)
+      .map((expression) => expression.targetKey)
+      .filter((value): value is string => !!value));
+
+    // Clear stale quota metadata before applying this accepted evaluation.
+    for (const question of this.questions) {
+      for (const option of question.questionOptions) {
+        if (!quotaOptionIds.has(option.uniqueIdPerForm ?? '')) continue;
+        option.fullQuota = false;
+        option.disabled = false;
+        option.remainedPercent = undefined;
+        option.remainedCount = undefined;
+      }
+    }
+    for (const item of quota.options) {
+      const question = this.questions.find((candidate) =>
+        candidate.uniqueId === item.questionId || candidate.uniqueIdPerForm === item.questionId);
+      const option = question?.questionOptions.find((candidate) =>
+        candidate.uniqueIdPerForm === item.optionId || candidate.uniqueId === item.optionId);
+      if (!option) continue;
+      option.fullQuota = item.fullQuota;
+      option.disabled = item.disabled;
+      option.remainedPercent = item.remainedPercent;
+      option.remainedCount = item.remainedCount;
+    }
+
+    return Object.freeze(quota.deselections.map((item) => Object.freeze({
+      type: 'toggle-option' as const,
+      questionId: item.questionId,
+      optionId: item.optionId,
+      selected: false,
+    })));
   }
 
   /** Projects formula-produced global-variable values into reactive question text. */
