@@ -139,7 +139,7 @@ describe('RetailAudit isolated child-answer state', () => {
       ],
     } as unknown as QuestionModel;
     const tree = buildRetailAuditChildTree(root, [priority], [
-      { questionId: 'priority-form', answer: 'second,first', selectedOptionIds: [] },
+      { questionId: 'priority-form', answer: 'second,first' },
     ]);
     expect(isRetailAuditChildPriority(tree[0])).toBe(true);
     expect(tree[0].selectedOptionIds).toEqual(['second-form', 'first-form']);
