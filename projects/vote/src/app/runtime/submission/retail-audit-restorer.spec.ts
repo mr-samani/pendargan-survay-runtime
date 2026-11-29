@@ -450,11 +450,11 @@ describe('restoreRetailAuditAnswer', () => {
 
   it('matches final and temporary RetailAudit payload rules and excludes product-hidden descendants', () => {
     const { definition: def, retail } = definition();
-    const answer: QuestionAnswerState = { questionId: retail.id, value: [
+    const answer: QuestionAnswerState = { questionId: retail.id, value: ([
       { identificationCode: 31, answerTitle: 'Final product', formValid: true, retaliVariables: { region: 'north' }, questionChilds: [{ questionId: 'child-db', questionType: FormQuestionTypesEnum.Numeric, answer: 8, isActive: true, isVisible: true, dontShow: false, endForm: false, questionChilds: [] }] },
       { identificationCode: 32, answerTitle: 'Draft product', formValid: undefined, retaliVariables: { region: 'south' }, questionChilds: [{ questionId: 'child-db', questionType: FormQuestionTypesEnum.Numeric, answer: 4, isActive: true, isVisible: true, dontShow: false, endForm: false, questionChilds: [] }] },
       { identificationCode: 33, answerTitle: 'Hidden product', formValid: true, retaliVariables: {}, questionChilds: [{ questionId: 'child-db', questionType: FormQuestionTypesEnum.Numeric, answer: 99, isActive: true, isVisible: false, dontShow: false, endForm: false, questionChilds: [] }] },
-    ], selectedOptionIds: [], isDirty: true, updatedAtRevision: 7 };
+    ] as unknown as QuestionAnswerState['value'], selectedOptionIds: [], isDirty: true, updatedAtRevision: 7 };
     const finalPayload = serializeRetailAuditRows(retail, answer, def, false);
     const temporaryPayload = serializeRetailAuditRows(retail, answer, def, true);
     expect(finalPayload.repeatSections).toHaveLength(2);
