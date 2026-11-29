@@ -37,8 +37,15 @@
               <button type="button" (click)="startVoiceRecording()" [disabled]="question.runtimeDisabled()">Start recording</button>
             } @else if (getVoiceRecordingState().status === 'recording') {
               <span>Recording…</span>
-              <button type="button" (click)="stopVoiceRecording()" [disabled]="question.runtimeDisabled()">Stop and upload</button>
-              <button type="button" (click)="cancelVoiceRecording()" [disabled]="question.runtimeDisabled()">Discard</button>
+              <button type="button" (click)="stopVoiceRecording()" [disabled]="question.runtimeDisabled()">
+                @if (isXamarinVoiceRecorder()) { Stop recording } @else { Stop and upload }
+              </button>
+              @if (!isXamarinVoiceRecorder()) {
+                <button type="button" (click)="cancelVoiceRecording()" [disabled]="question.runtimeDisabled()">Discard</button>
+              }
+            }
+            @if (hasNativeVoiceRecording()) {
+              <p class="runtime-upload-item" role="status">Voice recording saved on the device.</p>
             }
             @for (upload of getVoiceUploadStates(); track upload.uploadId) {
               <div class="runtime-upload-item">

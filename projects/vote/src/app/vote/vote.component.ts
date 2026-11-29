@@ -1,6 +1,7 @@
 import { Component, inject, Injector, OnDestroy, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DOCUMENT } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
 import {
   FormQuestionTypesEnum,
   GetAllFormDetailForViewInputDto,
@@ -14,7 +15,7 @@ import { FormVotingService, VotingService } from '@service-proxies/services';
 import { CommonModule, NgComponentOutlet } from '@angular/common';
 import { VoteService } from '../questions/services/vote.service';
 import { QuestionTitleComponent } from '../questions/_question-title/question-title.component';
-import { finalize } from 'rxjs';
+import { finalize, firstValueFrom } from 'rxjs';
 import { MSG } from 'ngx-kit/message';
 import { QuestionRuntimeEventBus } from '../questions/shared/question-runtime-event-bus';
 import { DynamicDataHttpLoader } from '../runtime/data/dynamic-data-http-loader';
@@ -51,6 +52,10 @@ import {
   type RecordedAudioFile,
   cleanupLegacyKBrowserVoiceAfterFinalSave,
   type LegacyKBrowserVoiceBridge,
+  XamarinVoiceRecorder,
+  type XamarinVoiceHttpTransport,
+  type XamarinVoiceRecordInputDto,
+  type XamarinVoiceRecordOutputDto,
 } from '../runtime/file-transfer';
 import type { AnswerValue } from '../runtime/state/answer-state.types';
 import { PaymentQuestionApiAdapter } from '../runtime/payment/payment-question-api-adapter';
@@ -75,6 +80,7 @@ export class VoteComponent implements OnInit, OnDestroy {
   protected readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
+  private readonly http = inject(HttpClient, { optional: true });
   protected readonly formService = inject(FormVotingService);
   private readonly votingService = inject(VotingService);
   private readonly expressionTracking = inject(ExpressionTrackingService);
@@ -100,6 +106,8 @@ export class VoteComponent implements OnInit, OnDestroy {
   private runtimeDefinition?: SurveyDefinition;
   private fileTransfers?: SurveyFileUploadCoordinator;
   private voiceRecorder?: BrowserVoiceRecorder;
+  private xamarinVoiceRecorder?: XamarinVoiceRecorder;
+  private nativeVoiceFileUniqueId?: string;
   private voiceRecordToken?: FileUploadToken;
   private fileTransferUnsubscribe?: () => void;
   private readonly uploadOwners = new Map<string, { questionId: string; instanceId: string }>();
@@ -150,6 +158,7 @@ export class VoteComponent implements OnInit, OnDestroy {
     this.fileTransfers = undefined;
     this.voiceRecorder?.dispose();
     this.voiceRecorder = undefined;
+    this.xamarinVoiceRecorder = undefined;
     this.uploadOwners.clear();
     this.vote.retailAuditFormulaContextFactory = undefined;
     this.vote.retailAuditFormulaEvaluator = undefined;
@@ -197,8 +206,13 @@ export class VoteComponent implements OnInit, OnDestroy {
     this.fileTransferUnsubscribe?.();
     this.fileTransfers?.dispose();
     this.fileTransfers = undefined;
-    this.voiceRecordToken = resp.voiceRecordToken?.uniqueId
-      ? { uniqueId: resp.voiceRecordToken.uniqueId }
+    this.voiceRecordToken = resp.voiceRecordToken
+      ? {
+          uniqueId: resp.voiceRecordToken.uniqueId,
+          fileSettingUniqueId: resp.voiceRecordToken.fileSettingUniqueId,
+          valueUniqueId: resp.voiceRecordToken.valueUniqueId,
+          id: resp.voiceRecordToken.id,
+        }
       : undefined;
     this.uploadOwners.clear();
     if (this.fileTransferHost.isAvailable && resp.poll?.uniqueId && resp.poll?.formUniqueId) {
@@ -292,13 +306,29 @@ export class VoteComponent implements OnInit, OnDestroy {
     }
     const prepareMetadata = async (value: SurveySubmissionMetadata): Promise<SurveySubmissionMetadata> => {
       const prepared = hooks.prepareMetadata ? await hooks.prepareMetadata(value) : value;
-      if (!this.fileTransfers) return prepared;
+      if (AppConsts.isMobile && this.xamarinVoiceRecorder?.recording) {
+        const nativeResult = await this.xamarinVoiceRecorder.stop(this.getXamarinVoiceParameters());
+        this.nativeVoiceFileUniqueId = nativeResult.fileIdUnique;
+        this.voiceRecordingRevision.update((revision) => revision + 1);
+      }
+      let submissionMetadata = prepared;
+      if (this.nativeVoiceFileUniqueId) {
+        submissionMetadata = {
+          ...submissionMetadata,
+          voiceRecordFileIdUnique: [{ fileUniqueId: this.nativeVoiceFileUniqueId, order: 0 }],
+        };
+      }
+      if (AppConsts.isMobile && this.vote.pollData?.isRecordingEnable && !this.isPaymentPreviewMode() &&
+          !this.nativeVoiceFileUniqueId) {
+        throw new Error('The native voice recorder did not return a saved file ID. Start and stop the recording before submitting.');
+      }
+      if (!this.fileTransfers) return submissionMetadata;
       this.fileTransfers.assertReadyForSubmission();
       const voiceStates = this.fileTransfers.getVoiceStates();
-      if (voiceStates.length === 0) return prepared;
+      if (voiceStates.length === 0) return submissionMetadata;
       const voice = this.fileTransfers.getVoiceSubmissionReference();
       return {
-        ...prepared,
+        ...submissionMetadata,
         voiceRecordFileIdUnique: [{ fileId: voice.fileId, fileUniqueId: voice.fileUniqueId, order: 0 }],
       };
     };
@@ -359,7 +389,16 @@ export class VoteComponent implements OnInit, OnDestroy {
 
   /** Legacy temporary saves resume voice capture after the durable save succeeds. */
   private restartVoiceRecordingAfterTemporarySave(): void {
-    if (!this.vote.pollData?.isRecordingEnable || this.isPaymentPreviewMode() || !this.voiceRecorder) return;
+    if (!this.vote.pollData?.isRecordingEnable || this.isPaymentPreviewMode()) return;
+    if (AppConsts.isMobile) {
+      this.nativeVoiceFileUniqueId = undefined;
+      void this.getXamarinVoiceRecorder().start(this.getXamarinVoiceParameters()).then((started) => {
+        if (!started) console.warn('[Survey runtime] Native voice recording could not be resumed after temporary save.');
+        this.voiceRecordingRevision.update((revision) => revision + 1);
+      }).catch((error) => console.warn('[Survey runtime] Native voice recording resume failed:', error));
+      return;
+    }
+    if (!this.voiceRecorder) return;
     void this.voiceRecorder.start().then((started) => {
       if (!started) console.warn('[Survey runtime] Voice recording could not be resumed after temporary save.');
       this.voiceRecordingRevision.update((revision) => revision + 1);
@@ -795,6 +834,12 @@ export class VoteComponent implements OnInit, OnDestroy {
   }
 
   async startVoiceRecording(): Promise<boolean> {
+    if (AppConsts.isMobile) {
+      this.nativeVoiceFileUniqueId = undefined;
+      const started = await this.getXamarinVoiceRecorder().start(this.getXamarinVoiceParameters());
+      this.voiceRecordingRevision.update((revision) => revision + 1);
+      return started;
+    }
     if (!this.fileTransfers) throw new Error('The TUS file-transfer host is not configured.');
     if (!this.voiceRecorder) this.voiceRecorder = this.fileTransferHost.createBrowserVoiceRecorder();
     const started = await this.voiceRecorder.start();
@@ -802,12 +847,30 @@ export class VoteComponent implements OnInit, OnDestroy {
     return started;
   }
 
+  isXamarinVoiceRecorder(): boolean {
+    return AppConsts.isMobile === true;
+  }
+
+  hasNativeVoiceRecording(): boolean {
+    this.voiceRecordingRevision();
+    return !!this.nativeVoiceFileUniqueId;
+  }
+
   getVoiceRecordingState() {
     this.voiceRecordingRevision();
+    if (AppConsts.isMobile) {
+      return { status: this.xamarinVoiceRecorder?.recording ? 'recording' as const : 'idle' as const, durationMs: 0 };
+    }
     return this.voiceRecorder?.getState() ?? { status: 'idle' as const, durationMs: 0 };
   }
 
-  async stopVoiceRecording(): Promise<FileUploadState> {
+  async stopVoiceRecording(): Promise<FileUploadState | undefined> {
+    if (AppConsts.isMobile) {
+      const result = await this.getXamarinVoiceRecorder().stop(this.getXamarinVoiceParameters());
+      this.nativeVoiceFileUniqueId = result.fileIdUnique;
+      this.voiceRecordingRevision.update((revision) => revision + 1);
+      return undefined;
+    }
     if (!this.voiceRecorder || !this.fileTransfers) throw new Error('No active voice recorder is configured.');
     const recording: RecordedAudioFile = await this.voiceRecorder.stop();
     this.voiceRecordingRevision.update((revision) => revision + 1);
@@ -820,9 +883,30 @@ export class VoteComponent implements OnInit, OnDestroy {
   }
 
   cancelVoiceRecording(): boolean {
+    if (AppConsts.isMobile) return false;
     const cancelled = this.voiceRecorder?.cancel() ?? false;
     this.voiceRecordingRevision.update((revision) => revision + 1);
     return cancelled;
+  }
+
+  private getXamarinVoiceRecorder(): XamarinVoiceRecorder {
+    if (this.xamarinVoiceRecorder) return this.xamarinVoiceRecorder;
+    if (!AppConsts.hybridUrl?.trim()) throw new Error('AppConsts.hybridUrl is required for native voice recording.');
+    if (!this.http) throw new Error('Angular HttpClient is not available for native voice recording.');
+    const transport: XamarinVoiceHttpTransport = {
+      post: async (url: string, body: XamarinVoiceRecordInputDto) =>
+        await firstValueFrom(this.http!.post<{ result: XamarinVoiceRecordOutputDto }>(url, body)),
+    };
+    this.xamarinVoiceRecorder = new XamarinVoiceRecorder(transport, { hybridUrl: AppConsts.hybridUrl });
+    return this.xamarinVoiceRecorder;
+  }
+
+  private getXamarinVoiceParameters() {
+    return {
+      formGuid: this.vote.formGuid,
+      pollUniqueId: this.vote.pollUniqueId,
+      voiceRecordToken: this.voiceRecordToken,
+    };
   }
 
   private onFileUploadState(state: FileUploadState): void {
