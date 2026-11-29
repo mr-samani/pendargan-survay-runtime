@@ -30,10 +30,7 @@ import {
   createSurveyFormulaEvaluator,
 } from '../runtime/session/concrete-runtime-projector';
 import { createSurveyFormulaScopeFactory } from '../runtime/session/formula-scope';
-import { createRetailAuditProductFormulaContext, type RetailAuditFormulaProduct, type RetailAuditFormulaChildAnswer, type RetailAuditProductFormulaProjection } from '../runtime/session/retail-audit-product-formula-context';
-import { resolveSurveyVisibility } from '../runtime/visibility/visibility-engine';
-import { resolveLegacyGlobalVariableText } from '../runtime/session/legacy-global-variable-text';
-import { buildLegacyQuestionExecutionPlan } from '../runtime/session/legacy-question-execution-plan';
+import type { SurveyFormulaEvaluationContext } from '../runtime/session/concrete-runtime-projector';
 import { RendererRuntimeSessionBridge } from '../runtime/session/renderer-runtime-session-bridge';
 import { restoreSurveyFromBackend } from '../runtime/submission/survey-answer-restorer';
 import {
@@ -137,7 +134,7 @@ export class VoteComponent implements OnInit, OnDestroy {
     this.voiceRecorder?.dispose();
     this.voiceRecorder = undefined;
     this.uploadOwners.clear();
-    this.vote.setRetailAuditProductFormulaProjector(undefined);
+    this.vote.setRetailAuditFormulaRuntime(undefined, undefined);
     this.runtimeBridge.destroy();
     this.runtimeEvents.complete();
   }
@@ -197,7 +194,7 @@ export class VoteComponent implements OnInit, OnDestroy {
     }
     const formulaEvaluator = createSurveyFormulaEvaluator(this.vote.engine, createSurveyFormulaScopeFactory);
     this.runtimeGraph = graph; this.runtimeExpressions = expressions; this.runtimeFormulaEvaluator = formulaEvaluator;
-    this.vote.setRetailAuditProductFormulaProjector((parentRef, product, children) => this.evaluateRetailAuditProduct(parentRef, product, children));
+    this.vote.setRetailAuditFormulaRuntime(() => this.getRetailAuditFormulaContext(), context => formulaEvaluator(context));
     const projector = new ConcreteSurveyRuntimeProjector(graph, expressions, { evaluate: formulaEvaluator });
 
     const restored = savedVoter
@@ -226,34 +223,14 @@ export class VoteComponent implements OnInit, OnDestroy {
   }
 
 
-  private evaluateRetailAuditProduct(parentRef: string, product: RetailAuditFormulaProduct, children: readonly RetailAuditFormulaChildAnswer[]): RetailAuditProductFormulaProjection | undefined {
+  private getRetailAuditFormulaContext(): SurveyFormulaEvaluationContext | undefined {
     const definition = this.runtimeDefinition, graph = this.runtimeGraph, expressions = this.runtimeExpressions;
-    const evaluator = this.runtimeFormulaEvaluator, session = this.runtimeBridge.session;
-    if (!definition || !graph || !expressions || !evaluator || !session) return undefined;
+    const session = this.runtimeBridge.session;
+    if (!definition || !graph || !expressions || !session) return undefined;
     const page = session.projection.flow.pages.find(item => item.id === session.currentPageId);
     const instanceId = page?.answerInstanceId ?? 'root';
     const loop = Object.values(session.loops.sections).flatMap(section => section.iterations).find(item => item.answerInstanceId === instanceId);
-    const built = createRetailAuditProductFormulaContext({ definition, graph, expressions, answers: session.answers, loops: session.loops, instanceId, loopVariables: loop?.variables ?? {}, executionPlan: buildLegacyQuestionExecutionPlan(definition, expressions, graph) }, parentRef, product, children);
-    if (!built.isValid || !built.context) { console.warn('[RetailAudit formula context]', built.diagnostics); return undefined; }
-    const evaluation = evaluator(built.context), visibility = resolveSurveyVisibility(definition, expressions, evaluation);
-    const qv: Record<string, boolean> = Object.create(null), ov: Record<string, boolean> = Object.create(null);
-    const qt: Record<string, string> = Object.create(null), ot: Record<string, string> = Object.create(null), values: Record<string, unknown> = Object.create(null);
-    for (const item of evaluation.globalVariableValues) values[item.id] = item.value;
-    const assign = (target: Record<string, boolean | string>, keys: readonly (string | undefined)[], value: boolean | string) => { for (const key of keys) if (key) target[key] = value; };
-    for (const question of definition.questions) {
-      const result = visibility.questions.find(item => item.questionId === question.id);
-      assign(qv, [question.id, question.sourceId, question.uniqueIdPerForm, typeof question.source['uniqueId'] === 'string' ? question.source['uniqueId'] : undefined], result?.isVisible === true);
-      const title = resolveLegacyGlobalVariableText(question.title, definition.globalVariables, values);
-      if (title !== null) assign(qt, [question.id, question.sourceId, question.uniqueIdPerForm], title);
-      for (const option of question.options) {
-        const optionResult = result?.options.find(item => item.optionId === option.id);
-        assign(ov, [option.id, option.sourceId, option.uniqueIdPerForm], optionResult?.isVisible === true);
-        const optionTitle = resolveLegacyGlobalVariableText(option.title, definition.globalVariables, values);
-        if (optionTitle !== null) assign(ot, [option.id, option.sourceId, option.uniqueIdPerForm], optionTitle);
-      }
-    }
-    return Object.freeze({ questionVisibility: Object.freeze(qv), optionVisibility: Object.freeze(ov), questionTitles: Object.freeze(qt), optionTitles: Object.freeze(ot),
-      diagnostics: Object.freeze([...evaluation.diagnostics, ...visibility.diagnostics].map(item => ({ code: item.code, path: item.path, message: item.message }))) });
+    return { definition, graph, expressions, answers: session.answers, loops: session.loops, instanceId, loopVariables: loop?.variables ?? {} };
   }
 
   /** Resolve the HTTP-backed dynamic-data service only when a real survey starts. */

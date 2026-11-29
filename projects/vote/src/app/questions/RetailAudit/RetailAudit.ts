@@ -8,6 +8,9 @@ import type { AnswerValue } from '../../runtime/state/answer-state.types';
 import { DynamicDataHttpLoader, type DynamicDataOption } from '../../runtime/data/dynamic-data-http-loader';
 import { DynamicDataRendererController, type DynamicDataRendererSnapshot } from '../../runtime/data/dynamic-data-renderer-controller';
 import type { RetailAuditItemState } from '../../runtime/data/dynamic-data-question-runtime';
+import { createRetailAuditProductFormulaContext, type RetailAuditFormulaChildAnswer } from '../../runtime/session/retail-audit-product-formula-context';
+import { resolveSurveyVisibility } from '../../runtime/visibility/visibility-engine';
+import { resolveLegacyGlobalVariableText } from '../../runtime/session/legacy-global-variable-text';
 import { DynamicDataRefreshCoordinator } from '../../runtime/data/dynamic-data-refresh-coordinator';
 import {
   buildRetailAuditChildTree, flattenRetailAuditChildRows, isRetailAuditChildChoice,
@@ -217,7 +220,33 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     }
   }
   private projectProductFormula(question: QuestionModel, product: RetailAuditItemState, children: readonly unknown[]): RetailAuditChildFormulaProjection | undefined {
-    return this.vote.projectRetailAuditProductFormula(question.uniqueIdPerForm ?? question.uniqueId ?? '', product, children as readonly import('../../runtime/session/retail-audit-product-formula-context').RetailAuditFormulaChildAnswer[]);
+    const base = this.vote.getRetailAuditFormulaContext();
+    if (!base) return undefined;
+    const built = createRetailAuditProductFormulaContext(base, question.uniqueIdPerForm ?? question.uniqueId ?? '', product,
+      children as readonly RetailAuditFormulaChildAnswer[]);
+    if (!built.isValid || !built.context) return undefined;
+    const evaluation = this.vote.evaluateRetailAuditFormula(built.context);
+    if (!evaluation) return undefined;
+    const visibility = resolveSurveyVisibility(base.definition, base.expressions, evaluation);
+    const qv: Record<string, boolean> = Object.create(null), ov: Record<string, boolean> = Object.create(null);
+    const qt: Record<string, string> = Object.create(null), ot: Record<string, string> = Object.create(null), values: Record<string, unknown> = Object.create(null);
+    for (const item of evaluation.globalVariableValues) values[item.id] = item.value;
+    const assign = (target: Record<string, boolean | string>, keys: readonly (string | undefined)[], value: boolean | string) => { for (const key of keys) if (key) target[key] = value; };
+    for (const item of base.definition.questions) {
+      const result = visibility.questions.find(value => value.questionId === item.id);
+      assign(qv, [item.id, item.sourceId, item.uniqueIdPerForm, typeof item.source['uniqueId'] === 'string' ? item.source['uniqueId'] : undefined], result?.isVisible === true);
+      const title = resolveLegacyGlobalVariableText(item.title, base.definition.globalVariables, values);
+      if (title !== null) assign(qt, [item.id, item.sourceId, item.uniqueIdPerForm], title);
+      for (const option of item.options) {
+        const optionResult = result?.options.find(value => value.optionId === option.id);
+        assign(ov, [option.id, option.sourceId, option.uniqueIdPerForm], optionResult?.isVisible === true);
+        const optionTitle = resolveLegacyGlobalVariableText(option.title, base.definition.globalVariables, values);
+        if (optionTitle !== null) assign(ot, [option.id, option.sourceId, option.uniqueIdPerForm], optionTitle);
+      }
+    }
+    return Object.freeze({ questionVisibility: Object.freeze(qv), optionVisibility: Object.freeze(ov),
+      questionTitles: Object.freeze(qt), optionTitles: Object.freeze(ot),
+      diagnostics: Object.freeze([...evaluation.diagnostics, ...visibility.diagnostics].map(item => ({ code: item.code, path: item.path, message: item.message }))) });
   }
 
   private bindController(question: QuestionModel, instanceId: string): void {
