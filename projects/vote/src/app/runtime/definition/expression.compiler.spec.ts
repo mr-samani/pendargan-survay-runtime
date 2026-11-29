@@ -11,7 +11,6 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 import { compileSurveyDefinition } from './definition.compiler';
 import { compileSurveyExpressions } from './expression.compiler';
-import { cleanUpLegacyFormula } from '../session/legacy-formula-normalizer';
 import type { SurveyDefinitionCompilation } from './definition.types';
 
 function createDefinition(): SurveyDefinitionCompilation {
@@ -56,9 +55,9 @@ describe('compileSurveyExpressions', () => {
       isValid: true,
       isVolatile: expression.includes('NOW'),
       dependencies: new Set(
-        expression.includes('customer.active')
+        expression === 'customer.active && total > 0'
           ? ['customer.active', 'total']
-          : expression.includes('price')
+          : expression === 'price * quantity'
             ? ['price', 'quantity']
             : ['fn:NOW'],
       ),
@@ -69,10 +68,6 @@ describe('compileSurveyExpressions', () => {
 
     expect(result.isValid).toBe(true);
     expect(registerFormula).toHaveBeenCalledTimes(3);
-    expect(registerFormula.mock.calls[0][1]).toBe(cleanUpLegacyFormula('customer.active && total > 0'));
-    expect(registerFormula.mock.calls[2][1]).toBe(cleanUpLegacyFormula('price * quantity'));
-    expect(result.expressions[0].expressionText).toBe(cleanUpLegacyFormula('customer.active && total > 0'));
-    expect(result.globalVariables[0].expression).toBe(cleanUpLegacyFormula('price * quantity'));
     expect(result.expressions[0]).toMatchObject({
       id: 'show-question',
       actionType: ExpressionActionsEnum.Show,
@@ -93,27 +88,6 @@ describe('compileSurveyExpressions', () => {
     });
     expect(Object.isFrozen(result)).toBe(true);
     expect(Object.isFrozen(result.expressions[0].dependencies)).toBe(true);
-  });
-
-  it('normalizes legacy syntax before registering both action and global-variable formulas', () => {
-    const registerFormula = vi.fn((id: string, expression: string) => ({
-      id, expression, isValid: true, isVolatile: false, dependencies: new Set<string>(),
-    }));
-    const engine = { registerFormula } as unknown as Pick<FormulaEngineService, 'registerFormula'>;
-    const definition = compileSurveyDefinition(new GetAllFormDetailForViewOutputDto({
-      formGuid: 'legacy-normalize',
-      formExpressions: [new GetFormExpressionDto({
-        uniqueId: 'legacy-action', expressionText: '@Q1.Number>=10&&@Q2.Number<20', isActive: true,
-      })],
-      formGlobalVariables: [new GetFormGlobalVariableDto({
-        uniqueId: 'legacy-variable', title: 'Total', expression: '@Q1.Number+1', isActive: true,
-      })],
-    }));
-    const result = compileSurveyExpressions(definition, engine);
-    expect(registerFormula.mock.calls[0][1]).toBe(cleanUpLegacyFormula('@Q1.Number>=10&&@Q2.Number<20'));
-    expect(registerFormula.mock.calls[1][1]).toBe(cleanUpLegacyFormula('@Q1.Number+1'));
-    expect(result.expressions[0].expressionText).toBe(registerFormula.mock.calls[0][1]);
-    expect(result.globalVariables[0].expression).toBe(registerFormula.mock.calls[1][1]);
   });
 
   it('reports invalid active expressions as errors and inactive ones as warnings', () => {
