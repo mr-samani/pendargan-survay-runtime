@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FormQuestionTypesEnum } from '@service-proxies/models';
 import type { QuestionModel } from '../models/question';
+import type { AnswerValue } from '../../runtime/state/answer-state.types';
 import {
   buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildEditorSupported,
   isRetailAuditChildInputType, isRetailAuditChildPriority, isRetailAuditChildSkuCount,
