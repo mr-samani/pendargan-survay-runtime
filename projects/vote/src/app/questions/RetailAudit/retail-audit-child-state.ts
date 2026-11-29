@@ -14,6 +14,9 @@ export interface RetailAuditChildNode {
   readonly title: string;
   readonly questionType?: FormQuestionTypesEnum;
   readonly isRequired: boolean;
+  readonly minimumAnswer?: number;
+  readonly maximumAnswer?: number;
+  readonly decimalStep: number;
   readonly isActive: boolean;
   readonly isVisible: boolean;
   readonly dontShow: boolean;
@@ -86,6 +89,9 @@ export function buildRetailAuditChildTree(
       title: question.effectiveTitle?.() ?? question.title ?? '',
       questionType: question.questionType,
       isRequired: question.isRequired === true,
+      minimumAnswer: toOptionalFiniteNumber(question.minimumAnswer) ?? defaultMinimum(question.questionType),
+      maximumAnswer: toOptionalFiniteNumber(question.maximumAnswer) ?? defaultMaximum(question.questionType),
+      decimalStep: positiveStep(question.decimalStep),
       isActive: question.isActive !== false,
       isVisible,
       dontShow: prior?.['dontShow'] === true,
@@ -160,10 +166,7 @@ export function isRetailAuditChildLongText(node: RetailAuditChildNode): boolean 
 export function isRetailAuditChildInputType(node: RetailAuditChildNode): 'number' | 'date' | 'time' | 'email' | 'text' {
   switch (node.questionType) {
     case FormQuestionTypesEnum.Numeric:
-    case FormQuestionTypesEnum.Point:
-    case FormQuestionTypesEnum.Point_NumericScale:
-    case FormQuestionTypesEnum.NPS:
-    case FormQuestionTypesEnum.Rating:
+    case FormQuestionTypesEnum.Numeric:
     case FormQuestionTypesEnum.Matrix_MultiNumeric: return 'number';
     case FormQuestionTypesEnum.Date: return 'date';
     case FormQuestionTypesEnum.Time: return 'time';
@@ -185,9 +188,17 @@ function isNodeValid(node: RetailAuditChildNode): boolean {
   if (!node.questionChilds.every(isNodeValid)) return false;
   if (node.questionChilds.length > 0 || CONTAINER_TYPES.has(node.questionType as FormQuestionTypesEnum)) return true;
   if (!node.isRequired) return true;
-  return isRetailAuditChildChoice(node)
-    ? node.selectedOptionIds.some((id) => node.options.some((option) => option.id === id && option.visible))
-    : !isEmpty(node.answer);
+  if (isRetailAuditChildChoice(node)) {
+    return node.selectedOptionIds.some((id) => node.options.some((option) => option.id === id && option.visible));
+  }
+  if (isEmpty(node.answer)) return false;
+  if (isNumericAnswerType(node.questionType)) {
+    const value = Number(node.answer);
+    if (!Number.isFinite(value)) return false;
+    if (node.minimumAnswer !== undefined && value < node.minimumAnswer) return false;
+    if (node.maximumAnswer !== undefined && value > node.maximumAnswer) return false;
+  }
+  return true;
 }
 function hasRequiredLeafQuestion(node: RetailAuditChildNode): boolean {
   if (!node.isActive || !node.isVisible || node.dontShow || node.endForm) return false;
@@ -214,6 +225,30 @@ function readSelectedOptions(
 function matchesQuestion(saved: Record<string, unknown>, question: QuestionModel): boolean {
   const id = saved['questionId'] ?? saved['uniqueIdPerForm'] ?? saved['uniqueId'];
   return id === question.uniqueId || id === question.uniqueIdPerForm;
+}
+function isNumericAnswerType(type: FormQuestionTypesEnum | undefined): boolean {
+  return type === FormQuestionTypesEnum.Numeric || type === FormQuestionTypesEnum.Point ||
+    type === FormQuestionTypesEnum.Point_NumericScale || type === FormQuestionTypesEnum.NPS ||
+    type === FormQuestionTypesEnum.Rating || type === FormQuestionTypesEnum.Matrix_MultiNumeric;
+}
+function defaultMinimum(type: FormQuestionTypesEnum | undefined): number | undefined {
+  if (type === FormQuestionTypesEnum.Point || type === FormQuestionTypesEnum.Rating) return 0;
+  if (type === FormQuestionTypesEnum.Point_NumericScale || type === FormQuestionTypesEnum.NPS) return 1;
+  return undefined;
+}
+function defaultMaximum(type: FormQuestionTypesEnum | undefined): number | undefined {
+  if (type === FormQuestionTypesEnum.Point || type === FormQuestionTypesEnum.Rating) return 100;
+  if (type === FormQuestionTypesEnum.Point_NumericScale || type === FormQuestionTypesEnum.NPS) return 10;
+  return undefined;
+}
+function positiveStep(value: unknown): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+}
+function toOptionalFiniteNumber(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === '') return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
 }
 function isEmpty(value: AnswerValue): boolean {
   return value === null || value === '' || value === 'null' || value === 'undefined' ||

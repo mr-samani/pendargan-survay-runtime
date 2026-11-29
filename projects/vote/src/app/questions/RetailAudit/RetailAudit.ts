@@ -159,6 +159,46 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   isLongText(node: RetailAuditChildNode): boolean { return isRetailAuditChildLongText(node); }
   isRetailAuditEditorSupported(node: RetailAuditChildNode): boolean { return isRetailAuditChildEditorSupported(node); }
   inputType(node: RetailAuditChildNode): string { return isRetailAuditChildInputType(node); }
+  isPointSlider(node: RetailAuditChildNode): boolean {
+    return node.questionType === FormQuestionTypesEnum.Point;
+  }
+  isPointScale(node: RetailAuditChildNode): boolean {
+    return node.questionType === FormQuestionTypesEnum.Point_NumericScale ||
+      node.questionType === FormQuestionTypesEnum.NPS;
+  }
+  isRating(node: RetailAuditChildNode): boolean {
+    return node.questionType === FormQuestionTypesEnum.Rating;
+  }
+  scaleSteps(node: RetailAuditChildNode): readonly number[] {
+    return this.buildSteps(node, 1, 10);
+  }
+  ratingSteps(node: RetailAuditChildNode): readonly number[] {
+    return this.buildSteps(node, 0, 100, 1);
+  }
+  numericValue(node: RetailAuditChildNode): number {
+    const value = Number(node.answer);
+    return Number.isFinite(value) ? value : (node.minimumAnswer ?? 0);
+  }
+  isValueSelected(node: RetailAuditChildNode, value: number): boolean {
+    return node.answer !== null && node.answer !== '' && Number(node.answer) === value;
+  }
+  setScaleValue(questionId: string, value: number): void {
+    this.updateDraft(questionId, value, []);
+  }
+  clearChildValue(questionId: string): void {
+    this.updateDraft(questionId, null, []);
+  }
+  private buildSteps(node: RetailAuditChildNode, fallbackMin: number, fallbackMax: number, fallbackStep?: number): readonly number[] {
+    const minimum = node.minimumAnswer ?? fallbackMin;
+    const maximum = node.maximumAnswer ?? fallbackMax;
+    const step = fallbackStep ?? node.decimalStep;
+    if (maximum < minimum || step <= 0) return [];
+    const count = Math.floor((maximum - minimum) / step) + 1;
+    if (!Number.isSafeInteger(count) || count > 500) return [];
+    return Object.freeze(Array.from({ length: count }, (_, index) =>
+      Number((minimum + index * step).toFixed(8)),
+    ));
+  }
 
   private updateDraft(questionId: string, answer: AnswerValue, selectedOptionIds: readonly string[]): void {
     const draft = this.editorDraftValue;

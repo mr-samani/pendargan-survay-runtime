@@ -41,3 +41,17 @@
   .completion { grid-column: 1; }
   .row-actions { grid-column: 2; grid-row: 1 / span 2; }
 }
+
+.point-slider { display: flex; align-items: center; gap: 12px; }
+.point-slider input { flex: 1; min-width: 0; accent-color: var(--primary-color, #0078d4); }
+.point-slider output { min-width: 3ch; text-align: end; font-variant-numeric: tabular-nums; }
+.scale-options, .rating-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.scale-options button, .rating-options button {
+  min-width: 38px; min-height: 38px; border: 1px solid var(--input-border, #cbd5e1);
+  border-radius: 8px; background: transparent; color: inherit; cursor: pointer;
+}
+.scale-options button[aria-pressed="true"], .rating-options button[aria-pressed="true"] {
+  border-color: var(--primary-color, #0078d4); background: var(--primary-color, #0078d4);
+  color: white;
+}
+.scale-options button:disabled, .rating-options button:disabled { opacity: .55; cursor: not-allowed; }

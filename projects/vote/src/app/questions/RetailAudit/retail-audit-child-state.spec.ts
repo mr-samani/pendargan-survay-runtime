@@ -87,6 +87,20 @@ describe('RetailAudit isolated child-answer state', () => {
     expect(tree[0].options[0].visible).toBe(false);
     expect(validateRetailAuditChildTree(tree)).toBe(false);
   });
+  it('applies archived defaults and numeric bounds to Point and scale answers', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const point = question('point', 'retail', FormQuestionTypesEnum.Point);
+    const nps = question('nps', 'retail', FormQuestionTypesEnum.NPS);
+    const tree = buildRetailAuditChildTree(root, [point, nps]);
+    expect(tree[0].minimumAnswer).toBe(0);
+    expect(tree[0].maximumAnswer).toBe(100);
+    expect(tree[1].minimumAnswer).toBe(1);
+    expect(tree[1].maximumAnswer).toBe(10);
+    const invalidPoint = updateRetailAuditChildAnswer(tree, 'point-form', 101);
+    expect(validateRetailAuditChildTree(invalidPoint)).toBe(false);
+    const validScale = updateRetailAuditChildAnswer(tree, 'nps-form', 10);
+    expect(validateRetailAuditChildTree(validScale)).toBe(true);
+  });
   it('supports source-verified Matrix_Dynamic cell answer types', () => {
     const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
     const numeric = question('numeric-cell', 'retail', FormQuestionTypesEnum.Matrix_MultiNumeric);

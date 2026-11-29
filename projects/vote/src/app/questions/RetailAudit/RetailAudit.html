@@ -94,6 +94,29 @@
           } @else if (isLongText(row.node)) {
             <textarea [id]="'retail-child-' + row.node.questionId" [value]="row.node.answer ?? ''"
               [disabled]="disabled()" (input)="updateText(row.node.questionId, $any($event.target).value)"></textarea>
+          } @else if (isPointSlider(row.node)) {
+            <div class="point-slider">
+              <input [id]="'retail-child-' + row.node.questionId" type="range"
+                [min]="row.node.minimumAnswer ?? 0" [max]="row.node.maximumAnswer ?? 100"
+                [step]="row.node.decimalStep" [value]="numericValue(row.node)"
+                [disabled]="disabled()" (input)="updateText(row.node.questionId, $any($event.target).value)" />
+              <output>{{ row.node.answer ?? '—' }}</output>
+            </div>
+          } @else if (isPointScale(row.node)) {
+            <div class="scale-options" role="group" [attr.aria-label]="row.node.title">
+              @for (step of scaleSteps(row.node); track step) {
+                <button type="button" [disabled]="disabled()" [attr.aria-pressed]="isValueSelected(row.node, step)"
+                  (click)="setScaleValue(row.node.questionId, step)">{{ step }}</button>
+              }
+            </div>
+          } @else if (isRating(row.node)) {
+            <div class="rating-options" role="group" [attr.aria-label]="row.node.title">
+              @for (step of ratingSteps(row.node); track step) {
+                <button type="button" [disabled]="disabled()" [attr.aria-pressed]="isValueSelected(row.node, step)"
+                  [attr.aria-label]="'Rating ' + step"
+                  (click)="setScaleValue(row.node.questionId, step)">★</button>
+              }
+            </div>
           } @else if (isRetailAuditEditorSupported(row.node)) {
             <input [id]="'retail-child-' + row.node.questionId" [type]="inputType(row.node)"
               [value]="row.node.answer ?? ''" [disabled]="disabled()"
