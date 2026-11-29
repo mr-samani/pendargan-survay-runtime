@@ -15,7 +15,7 @@ import {
 } from './dynamic-data-request';
 
 export const DYNAMIC_OPTION_AUTOCOMPLETE_ENDPOINT =
-  '/QuestionData/getDynamicOptionAutoCompleteV2';
+  '/api/services/app/QuestionData/getDynamicOptionAutoCompleteV2';
 
 export interface DynamicDataOption {
   readonly dynamicDataUniqueId: string;
