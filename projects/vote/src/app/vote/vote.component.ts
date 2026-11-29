@@ -260,7 +260,10 @@ export class VoteComponent implements OnInit, OnDestroy {
 
     const dynamicDataRefresh = this.getDynamicDataRefresh();
     dynamicDataRefresh.activateInstance(instanceId);
-    this.vote.synchronizeRuntimeSession(session, this.runtimeDefinition);
+    const quotaDeselections = this.vote.synchronizeRuntimeSession(session, this.runtimeDefinition);
+    if (quotaDeselections.length) {
+      this.runtimeBridge.dispatchToInstance(instanceId, quotaDeselections);
+    }
 
     dynamicDataRefresh.applyFilterResolution(
       instanceId,

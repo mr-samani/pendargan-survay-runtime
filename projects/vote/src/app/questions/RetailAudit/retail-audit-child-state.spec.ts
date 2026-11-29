@@ -3,7 +3,7 @@ import { FormQuestionTypesEnum } from '@service-proxies/models';
 import type { QuestionModel } from '../models/question';
 import {
   buildRetailAuditChildTree, flattenRetailAuditChildRows, isRetailAuditChildEditorSupported,
-  isRetailAuditChildInputType, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
+  isRetailAuditChildInputType, isRetailAuditChildPriority, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
 } from './retail-audit-child-state';
 function question(uniqueId: string, parentUniqueId: string | null, questionType: FormQuestionTypesEnum): QuestionModel {
   return {
@@ -126,6 +126,31 @@ describe('RetailAudit isolated child-answer state', () => {
     expect(validateRetailAuditChildTree(updateRetailAuditChildAnswer(valid, 'email-form', 'not-an-email'))).toBe(false);
     expect(validateRetailAuditChildTree(updateRetailAuditChildAnswer(valid, 'masked-form', '12ab'))).toBe(false);
     expect(validateRetailAuditChildTree(updateRetailAuditChildAnswer(valid, 'numeric-form', 12.345))).toBe(false);
+  });
+  it('preserves HasPriority answer order and enforces its configured maximum', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const priority = {
+      ...question('priority', 'retail', FormQuestionTypesEnum.HasPriority),
+      maximumAnswer: 2,
+      questionOptions: [
+        { uniqueId: 'first', uniqueIdPerForm: 'first-form', title: 'First' },
+        { uniqueId: 'second', uniqueIdPerForm: 'second-form', title: 'Second' },
+        { uniqueId: 'third', uniqueIdPerForm: 'third-form', title: 'Third' },
+      ],
+    } as unknown as QuestionModel;
+    const tree = buildRetailAuditChildTree(root, [priority], [
+      { questionId: 'priority-form', answer: 'second,first' },
+    ]);
+    expect(isRetailAuditChildPriority(tree[0])).toBe(true);
+    expect(tree[0].selectedOptionIds).toEqual(['second-form', 'first-form']);
+    const valid = updateRetailAuditChildAnswer(tree, 'priority-form', 'second-form,first-form', [
+      'second-form', 'first-form',
+    ]);
+    expect(validateRetailAuditChildTree(valid)).toBe(true);
+    const invalid = updateRetailAuditChildAnswer(valid, 'priority-form', 'second-form,first-form,third-form', [
+      'second-form', 'first-form', 'third-form',
+    ]);
+    expect(validateRetailAuditChildTree(invalid)).toBe(false);
   });
   it('supports source-verified Matrix_Dynamic cell answer types', () => {
     const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);

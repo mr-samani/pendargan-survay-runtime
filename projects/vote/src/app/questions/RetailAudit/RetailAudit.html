@@ -71,6 +71,27 @@
           </label>
           @if (isContainer(row.node)) {
             <small class="container-hint">{{ 'Group' | translate }}</small>
+          } @else if (isPriority(row.node)) {
+            <div class="child-options priority-options">
+              @for (option of row.node.options; track option.id) {
+                @if (option.visible) {
+                  <div class="choice priority-choice">
+                    <label>
+                      <input type="checkbox" [checked]="isOptionSelected(row.node, option.id)"
+                        [disabled]="disabled()" (change)="togglePriorityOption(row.node.questionId, option.id, $any($event.target).checked)" />
+                      <span>{{ option.title }}</span>
+                    </label>
+                    @if (priorityIndex(row.node, option.id) >= 0) {
+                      <span class="priority-rank">#{{ priorityIndex(row.node, option.id) + 1 }}</span>
+                      <button type="button" [disabled]="disabled() || priorityIndex(row.node, option.id) === 0"
+                        (click)="movePriorityOption(row.node.questionId, option.id, -1)" aria-label="Move up">↑</button>
+                      <button type="button" [disabled]="disabled() || priorityIndex(row.node, option.id) === row.node.selectedOptionIds.length - 1"
+                        (click)="movePriorityOption(row.node.questionId, option.id, 1)" aria-label="Move down">↓</button>
+                    }
+                  </div>
+                }
+              }
+            </div>
           } @else if (isChoice(row.node) && isMultiChoice(row.node)) {
             <div class="child-options">
               @for (option of row.node.options; track option.id) {
