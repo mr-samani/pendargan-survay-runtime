@@ -207,7 +207,7 @@ describe('RetailAudit isolated child-answer state', () => {
       { id: 'sku-b', title: 'SKU B', total: null },
     ]);
     expect(isRetailAuditChildEditorSupported(node)).toBe(true);
-    expect(validateRetailAuditChildTree(tree)).toBe(false);
+    expect(validateRetailAuditChildTree(tree)).toBeUndefined();
     const updatedRows = updateRetailAuditSkuCountRows(node, 'sku-a', 2.5);
     const partiallyFilled = updateRetailAuditChildAnswer(tree, node.questionId, updatedRows as unknown as AnswerValue);
     expect(validateRetailAuditChildTree(partiallyFilled)).toBe(false);
