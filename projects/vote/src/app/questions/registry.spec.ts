@@ -29,6 +29,11 @@ describe('registered question renderers', () => {
     for (const type of types) expect(renderers.get(type)).toBeDefined();
   });
 
+  it('registers Captcha as a lazy BotDetect renderer', async () => {
+    const renderer = await REGISTRED_QUESTIONS.load(FormQuestionTypesEnum.Captcha);
+    expect(renderer).toBeDefined();
+  });
+
   it('registers Location as a lazy coordinate and geolocation renderer', async () => {
     const renderer = await REGISTRED_QUESTIONS.load(FormQuestionTypesEnum.Location);
     expect(renderer).toBeDefined();
@@ -45,7 +50,6 @@ describe('registered question renderers', () => {
     const unsupported = [
       FormQuestionTypesEnum.FileUpload,
       FormQuestionTypesEnum.Payment,
-      FormQuestionTypesEnum.Captcha,
       FormQuestionTypesEnum.VoiceRecord,
     ];
     for (const type of unsupported) {

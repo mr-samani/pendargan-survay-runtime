@@ -1,0 +1,22 @@
+<section class="captcha-question">
+  <botdetect-captcha captchaStyleName="mainCaptcha" [captchaEndpoint]="captchaEndpoint"
+    (loaded)="onChallengeLoaded()" (failed)="onChallengeFailed($event)" />
+  <div class="captcha-entry">
+    <input id="mainCaptchaUserInput" name="mainCaptchaUserInput" type="text"
+      autocomplete="off" inputmode="text" [value]="code()" [disabled]="disabled() || valid()"
+      (input)="onCodeChanged($any($event.target).value)" (keydown)="onKeydown($event)"
+      aria-label="Captcha code" />
+    @if (checking()) {
+      <span class="captcha-status" role="status">Checking…</span>
+    } @else if (valid()) {
+      <span class="captcha-status is-valid" role="status">Verified</span>
+    } @else {
+      <button type="button" (click)="checkCaptcha()" [disabled]="disabled() || !loaded() || !code().trim()">
+        Check
+      </button>
+    }
+    <button type="button" class="captcha-reload" (click)="resetChallenge()"
+      [disabled]="disabled() || checking()" aria-label="Reload captcha">↻</button>
+  </div>
+  @if (error()) { <p class="captcha-error" role="alert">{{ error() }}</p> }
+</section>
