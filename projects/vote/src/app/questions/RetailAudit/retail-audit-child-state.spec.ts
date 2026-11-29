@@ -53,7 +53,7 @@ describe('RetailAudit isolated child-answer state', () => {
     const endedLeaf = { ...question('ended', 'retail', FormQuestionTypesEnum.ShortText), runtimeEndForm: () => true } as unknown as QuestionModel;
     const tree = buildRetailAuditChildTree(root, [endedLeaf]);
     expect(flattenRetailAuditChildRows(tree)).toEqual([]);
-    expect(validateRetailAuditChildTree(tree)).toBe(true);
+    expect(validateRetailAuditChildTree(tree)).toBeUndefined();
   });
   it('uses runtime visibility before legacy expression visibility and skips hidden required descendants', () => {
     const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
