@@ -40,7 +40,7 @@ export class SubmitResultComponent {
   close(): void {
     const redirect = resolveSubmitRedirectUrl(
       this.route.snapshot.queryParamMap.get('addressLink') ?? this.vote.pollData?.addressLink,
-      this.document.defaultView?.location.search ?? '',
+      this.route.snapshot.queryParamMap.get('sourceQuery') ?? '',
       this.document.defaultView?.location.origin ?? 'https://survey.invalid',
     );
     if (redirect) {

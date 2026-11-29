@@ -1,5 +1,6 @@
 import { Component, inject, Injector, OnDestroy, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { DOCUMENT } from '@angular/common';
 import {
   FormQuestionTypesEnum,
   GetAllFormDetailForViewInputDto,
@@ -57,6 +58,7 @@ import { AppConsts } from '../../core/models/app-consts';
 import { ExpressionTrackingService } from '../runtime/submission/expression-tracking.service';
 import { buildExpressionTrackingPayload } from '../runtime/submission/expression-tracking-payload';
 import { formatRuntimeSubmissionError } from '../runtime/submission/runtime-submission-error';
+import { interpolateSubmitRedirectTemplate } from './submit-result-redirect';
 import type { QuestionModel } from '../questions/models/question';
 
 @Component({
@@ -69,6 +71,7 @@ import type { QuestionModel } from '../questions/models/question';
 export class VoteComponent implements OnInit, OnDestroy {
   protected readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
   protected readonly formService = inject(FormVotingService);
   private readonly votingService = inject(VotingService);
   private readonly expressionTracking = inject(ExpressionTrackingService);
@@ -327,12 +330,19 @@ export class VoteComponent implements OnInit, OnDestroy {
     if (this.isPaymentPreviewMode()) return;
     const tenancyName = this.route.snapshot.paramMap.get('tenancyName');
     if (!tenancyName) return;
+    const session = this.runtimeBridge.session;
+    const addressLink = interpolateSubmitRedirectTemplate(
+      this.vote.pollData?.addressLink,
+      this.runtimeDefinition?.globalVariables ?? [],
+      session?.projection.evaluation.globalVariableValues ?? [],
+    );
     const queryParams: Record<string, string> = {
       returnUrl: this.router.url,
+      sourceQuery: this.document.defaultView?.location.search ?? '',
       message: response.message ?? '',
       trackingCode: response.trackingCode ?? '',
       lang: this.vote.pollData?.languageName ?? '',
-      addressLink: this.vote.pollData?.addressLink ?? '',
+      addressLink,
     };
     void this.router.navigate(['/', tenancyName, 'submit-result'], { queryParams })
       .catch(error => console.warn('[Survey runtime] Submit-result navigation failed:', error));
