@@ -3,7 +3,7 @@
     (loaded)="onChallengeLoaded()" (failed)="onChallengeFailed($event)" />
   <div class="captcha-entry">
     <input id="mainCaptchaUserInput" name="mainCaptchaUserInput" type="text"
-      autocomplete="off" inputmode="text" [value]="code()" [disabled]="disabled() || valid()"
+      autocomplete="off" inputmode="text" [value]="code()" [disabled]="disabled() || valid() || checking()"
       (input)="onCodeChanged($any($event.target).value)" (keydown)="onKeydown($event)"
       aria-label="Captcha code" />
     @if (checking()) {
