@@ -17,7 +17,7 @@
 1. Complete API-004/005 remaining work: verify the Xamarin recorder on a real hybrid device and complete live backend save/restore/ExpressionTracker round trips; KBrowser final-save cleanup is implemented. PollQuota option disabling, remaining-count aggregation and canonical deselection are now implemented against the archived contract.
 2. Finish remaining specialized RetailAudit child renderers and complete nested restore/edit/submit fixtures. Emoji image options now use their archived option settings. HasPriority ordering controls and maximum-count validation are now source-aligned. Matrix option-title interpolation is now connected to reactive option-title signals.
 3. Complete exact Chart type visuals and Location map selection only if the required runtime/provider is approved; preserve current accessible fallbacks otherwise.
-4. Complete SESSION-002 formula parser, function and legacy scope alias parity using archived expressions as fixtures. Keep the full evaluator as the production oracle until differential parity is demonstrated.
+4. Complete SESSION-002 formula parser, function and legacy scope alias parity using archived expressions as fixtures. The archived cleanUpFormula preprocessing has now been source-ported and unit-tested; production parser wiring and differential expression fixtures remain open. Keep the full evaluator as the production oracle until differential parity is demonstrated.
 5. Continue FileUpload/VoiceRecord host renderer parity when CDN/device staging is reopened.
 
 ## Explicitly deferred
