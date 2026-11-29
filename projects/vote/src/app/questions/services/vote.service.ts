@@ -41,7 +41,7 @@ export class VoteService {
   readonly engine = inject(FormulaEngineService);
   formGuid = '';
   questions: QuestionModel[] = [];
-  retailAuditFormulaContextFactory?: () => SurveyFormulaEvaluationContext | undefined;
+  retailAuditFormulaContextFactory?: () => RetailAuditFormulaContextBase | undefined;
   retailAuditFormulaEvaluator?: (context: SurveyFormulaEvaluationContext) => SurveyFullEvaluationResult;
 
   /** Runtime side effects are retained independently for every loop answer instance. */

@@ -194,8 +194,7 @@ export class VoteComponent implements OnInit, OnDestroy {
       const session = this.runtimeBridge.session;
       if (!session) return undefined;
       const instanceId = this.vote.activeRuntimeAnswerInstanceId();
-      const loop = Object.values(session.loops.sections).flatMap(section => section.iterations).find(item => item.answerInstanceId === instanceId);
-      return { definition, graph, expressions, answers: session.answers, loops: session.loops, instanceId, loopVariables: loop?.variables ?? {} };
+      return { definition, graph, expressions, answers: session.answers, loops: session.loops, instanceId };
     };
     this.vote.retailAuditFormulaEvaluator = context => formulaEvaluator(context);
     const projector = new ConcreteSurveyRuntimeProjector(graph, expressions, { evaluate: formulaEvaluator });
