@@ -5,3 +5,5 @@ export * from './file-upload-answer.adapter';
 export * from './survey-file-upload-coordinator';
 export * from './survey-file-transfer-host';
 export * from './legacy-voice-cleanup';
+
+export * from './xamarin-voice-recorder';

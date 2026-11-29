@@ -8,7 +8,13 @@ export interface FileUploadContext {
   readonly idCode?: string | number | null;
   readonly formUniqueId: string;
 }
-export interface FileUploadToken { readonly uniqueId?: string | null; }
+export interface FileUploadToken {
+  readonly uniqueId?: string | null;
+  /** Native Xamarin recorder token fields; browser TUS uploads only consume uniqueId. */
+  readonly fileSettingUniqueId?: string | null;
+  readonly valueUniqueId?: string | null;
+  readonly id?: number | null;
+}
 export type FileUploadStatus = 'ready' | 'uploading' | 'retrying' | 'succeeded' | 'failed' | 'cancelled';
 export interface UploadedFileReference {
   readonly fileId: string;

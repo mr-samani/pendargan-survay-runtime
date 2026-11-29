@@ -22,7 +22,7 @@ The adapter and host are covered with structural TUS client doubles. A real requ
 
 Progress notifications increment Angular signals so the controls refresh correctly in zoneless mode. Upload completion and removal dispatch through `RendererRuntimeSessionBridge` into the originating answer instance, even if a SectionLoop navigation occurred while the upload was running.
 
-The host exposes the browser voice recorder, sends its resulting audio file through the same TUS runtime using `voiceRecordToken`, and adds the completed `voiceRecordFileIdUnique` reference to submission metadata. The legacy filename and MIME contract is preserved (`recorded_voice_{pollUniqueId}.ogg`, `audio/ogg`) even when the browser MediaRecorder internally produces WebM/Opus bytes.
+The host exposes the browser voice recorder, sends its resulting audio file through the same TUS runtime using `voiceRecordToken`, and adds the completed `voiceRecordFileIdUnique` reference to submission metadata. The complete server-issued voice token is retained in the host context, including `fileSettingUniqueId` and `valueUniqueId` required by native capture. The legacy filename and MIME contract is preserved (`recorded_voice_{pollUniqueId}.ogg`, `audio/ogg`) even when the browser MediaRecorder internally produces WebM/Opus bytes.
 
 ## Answer restore and submission
 
@@ -40,6 +40,6 @@ The code path is connected end-to-end inside the Angular application, but the fo
 - Browser upload against the configured `FileStorage_CDN` with valid server-issued file tokens.
 - Browser microphone permission and MediaRecorder behavior across target browsers/devices.
 - Server response header compatibility and restored-file URL playback/download.
-- Camera capture and Xamarin/KBrowser-specific bridges remain outside this browser runtime.
+- Camera capture and KBrowser-specific recording remain outside this browser runtime. The archived Xamarin start/stop DTO protocol now has a transport-injected adapter and unit coverage; it is not yet selected by the Vote UI or connected to the host's authenticated HTTP transport.
 
 Do not mark live CDN/device verification as complete until those checks have been run against the target environment.

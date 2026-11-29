@@ -197,8 +197,13 @@ export class VoteComponent implements OnInit, OnDestroy {
     this.fileTransferUnsubscribe?.();
     this.fileTransfers?.dispose();
     this.fileTransfers = undefined;
-    this.voiceRecordToken = resp.voiceRecordToken?.uniqueId
-      ? { uniqueId: resp.voiceRecordToken.uniqueId }
+    this.voiceRecordToken = resp.voiceRecordToken
+      ? {
+          uniqueId: resp.voiceRecordToken.uniqueId,
+          fileSettingUniqueId: resp.voiceRecordToken.fileSettingUniqueId,
+          valueUniqueId: resp.voiceRecordToken.valueUniqueId,
+          id: resp.voiceRecordToken.id,
+        }
       : undefined;
     this.uploadOwners.clear();
     if (this.fileTransferHost.isAvailable && resp.poll?.uniqueId && resp.poll?.formUniqueId) {
