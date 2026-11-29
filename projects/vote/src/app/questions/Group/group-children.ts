@@ -11,16 +11,6 @@ export function isGroupChildVisible(child: GroupChildVisibility): boolean {
   return child.runtimeVisibility === undefined ? child.legacyVisibility : child.runtimeVisibility;
 }
 
-export function projectGroupChildren<T extends {
-  readonly isActive?: boolean;
-  runtimeEndForm?: () => boolean;
-  runtimeVisibility?: () => boolean | undefined;
-  canShow?: () => boolean;
-}>(children: readonly T[]): readonly T[] {
-  return Object.freeze(children.filter(child => isGroupChildVisible({
-    isActive: child.isActive === true,
-    runtimeEndForm: child.runtimeEndForm?.() === true,
-    runtimeVisibility: child.runtimeVisibility?.(),
-    legacyVisibility: child.canShow?.() === true,
-  })));
+export function projectGroupChildren<T>(children: readonly T[], read: (child: T) => GroupChildVisibility): readonly T[] {
+  return Object.freeze(children.filter(child => isGroupChildVisible(read(child))));
 }

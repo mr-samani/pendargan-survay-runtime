@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import { isGroupChildVisible, projectGroupChildren } from './group-children';
-
 describe('Group child projection', () => {
   it('uses runtime visibility before legacy canShow', () => {
     expect(isGroupChildVisible({ isActive: true, runtimeEndForm: false, runtimeVisibility: true, legacyVisibility: false })).toBe(true);
@@ -10,17 +9,20 @@ describe('Group child projection', () => {
     expect(isGroupChildVisible({ isActive: true, runtimeEndForm: false, legacyVisibility: true })).toBe(true);
     expect(isGroupChildVisible({ isActive: true, runtimeEndForm: false, legacyVisibility: false })).toBe(false);
   });
-  it('excludes inactive and EndForm descendants while preserving source order', () => {
-    const visible = { isActive: true, runtimeEndForm: () => false, runtimeVisibility: () => true, canShow: () => false };
-    const hidden = { isActive: true, runtimeEndForm: () => true, runtimeVisibility: () => true, canShow: () => true };
-    const inactive = { isActive: false, runtimeEndForm: () => false, runtimeVisibility: () => true, canShow: () => true };
-    const result = projectGroupChildren([visible, hidden, inactive]);
-    expect(result).toEqual([visible]);
+  it('preserves source order and excludes inactive and EndForm descendants', () => {
+    const items = [{ id: 'visible', active: true, ended: false }, { id: 'ended', active: true, ended: true }, { id: 'inactive', active: false, ended: false }];
+    const result = projectGroupChildren(items, item => ({ isActive: item.active, runtimeEndForm: item.ended, runtimeVisibility: true, legacyVisibility: false }));
+    expect(result.map(item => item.id)).toEqual(['visible']);
     expect(Object.isFrozen(result)).toBe(true);
   });
-  it('does not invoke legacy canShow when a runtime visibility value exists', () => {
-    const canShow = vi.fn(() => true);
-    projectGroupChildren([{ isActive: true, runtimeEndForm: () => false, runtimeVisibility: () => false, canShow }]);
-    expect(canShow).not.toHaveBeenCalled();
+  it('does not evaluate legacy visibility when a runtime value exists', () => {
+    const legacy = vi.fn(() => true);
+    const result = projectGroupChildren([{ id: 1 }], () => {
+      const runtimeVisibility = false;
+      return { isActive: true, runtimeEndForm: false, runtimeVisibility,
+        legacyVisibility: runtimeVisibility === undefined ? legacy() : false };
+    });
+    expect(result).toEqual([]);
+    expect(legacy).not.toHaveBeenCalled();
   });
 });

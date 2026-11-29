@@ -13,7 +13,11 @@ import { projectGroupChildren } from './group-children';
 export class Group extends QuestionBase {
   readonly children = computed(() => {
     const parent = this.question();
-    return projectGroupChildren(this.vote.questions.filter(item => item.parentUniqueId === parent.uniqueId));
+    return projectGroupChildren(this.vote.questions.filter(item => item.parentUniqueId === parent.uniqueId), child => {
+      const runtimeVisibility = child.runtimeVisibility();
+      return { isActive: child.isActive === true, runtimeEndForm: child.runtimeEndForm(), runtimeVisibility,
+        legacyVisibility: runtimeVisibility === undefined ? child.canShow() === true : false };
+    });
   });
 
   childInputs(child: QuestionModel): Record<string, unknown> {
