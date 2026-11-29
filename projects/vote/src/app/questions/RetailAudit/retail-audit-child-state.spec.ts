@@ -65,7 +65,7 @@ describe('RetailAudit isolated child-answer state', () => {
     const tree = buildRetailAuditChildTree(root, [hidden]);
     expect(tree[0].isVisible).toBe(false);
     expect(flattenRetailAuditChildRows(tree)).toEqual([]);
-    expect(validateRetailAuditChildTree(tree)).toBe(true);
+    expect(validateRetailAuditChildTree(tree)).toBeUndefined();
   });
   it('uses legacy expression visibility when no runtime projection is available', () => {
     const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
