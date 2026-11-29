@@ -1,0 +1,7 @@
+<section class="group-renderer">
+  @for (child of children(); track child.uniqueId) {
+    @if (child.component) {
+      <ng-container [ngComponentOutlet]="child.component" [ngComponentOutletInputs]="childInputs(child)"></ng-container>
+    }
+  }
+</section>
