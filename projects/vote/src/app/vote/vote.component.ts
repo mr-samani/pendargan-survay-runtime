@@ -193,8 +193,7 @@ export class VoteComponent implements OnInit, OnDestroy {
     this.vote.retailAuditFormulaContextFactory = () => {
       const session = this.runtimeBridge.session;
       if (!session) return undefined;
-      const page = session.projection.flow.pages.find(item => item.id === session.currentPageId);
-      const instanceId = page?.answerInstanceId ?? 'root';
+      const instanceId = this.vote.activeRuntimeAnswerInstanceId();
       const loop = Object.values(session.loops.sections).flatMap(section => section.iterations).find(item => item.answerInstanceId === instanceId);
       return { definition, graph, expressions, answers: session.answers, loops: session.loops, instanceId, loopVariables: loop?.variables ?? {} };
     };
