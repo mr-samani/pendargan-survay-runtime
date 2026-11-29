@@ -29,6 +29,13 @@ describe('registered question renderers', () => {
     for (const type of types) expect(renderers.get(type)).toBeDefined();
   });
 
+  it('registers Group, RecordsOtherForms and OpenPopUpSection as lazy renderers', async () => {
+    const types = [FormQuestionTypesEnum.Group, FormQuestionTypesEnum.RecordsOtherForms, FormQuestionTypesEnum.OpenPopUpSection];
+    const renderers = await REGISTRED_QUESTIONS.loadMany(types);
+    expect(renderers.size).toBe(types.length);
+    for (const type of types) expect(renderers.get(type)).toBeDefined();
+  });
+
   it('does not advertise platform-bound renderers as implemented', async () => {
     const unsupported = [
       FormQuestionTypesEnum.FileUpload,
@@ -36,7 +43,6 @@ describe('registered question renderers', () => {
       FormQuestionTypesEnum.Captcha,
       FormQuestionTypesEnum.Location,
       FormQuestionTypesEnum.VoiceRecord,
-      FormQuestionTypesEnum.RecordsOtherForms,
     ];
     for (const type of unsupported) {
       await expect(REGISTRED_QUESTIONS.load(type)).rejects.toThrow('not implemented');
