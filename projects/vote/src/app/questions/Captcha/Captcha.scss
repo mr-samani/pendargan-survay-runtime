@@ -1,0 +1,10 @@
+:host { display:block; min-width:0; }
+.captcha-question { display:grid; gap:10px; max-width:420px; }
+.captcha-entry { display:flex; align-items:stretch; gap:8px; min-width:0; }
+.captcha-entry input { flex:1; min-width:0; min-height:42px; padding:8px 12px; border:1px solid var(--input-border,#cbd5e1); border-radius:9px; background:var(--surface-primary,transparent); color:inherit; font:inherit; }
+.captcha-entry button { min-width:68px; min-height:42px; padding:0 12px; border:1px solid var(--primary-color,#0078d4); border-radius:9px; background:var(--primary-color,#0078d4); color:#fff; font:inherit; cursor:pointer; }
+.captcha-entry button:disabled { opacity:.55; cursor:not-allowed; }
+.captcha-entry .captcha-reload { min-width:42px; background:transparent; color:inherit; border-color:var(--input-border,#cbd5e1); }
+.captcha-status { align-self:center; color:var(--text-secondary,#64748b); font-size:.875rem; }
+.captcha-status.is-valid { color:var(--success-color,#15803d); }
+.captcha-error { margin:0; color:var(--danger-color,#dc2626); font-size:.875rem; }

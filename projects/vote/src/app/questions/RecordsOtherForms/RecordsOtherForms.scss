@@ -1,0 +1,14 @@
+.records-other-forms { min-width: 0; }
+.records-other-forms select {
+  display: block;
+  width: 100%;
+  min-height: 42px;
+  padding: .55rem .75rem;
+  border: 1px solid var(--input-border, #cbd5e1);
+  border-radius: var(--input-radius, 8px);
+  background: var(--input-background, transparent);
+  color: inherit;
+  font: inherit;
+}
+.records-other-forms select:disabled { opacity: .6; cursor: not-allowed; }
+.empty-state { margin: .5rem 0 0; opacity: .7; font-size: .875rem; }

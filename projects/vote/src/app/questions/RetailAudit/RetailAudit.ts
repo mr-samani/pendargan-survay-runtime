@@ -1,0 +1,439 @@
+import { Component, Injector, OnDestroy, OnInit, computed, effect, inject, signal } from '@angular/core';
+import type { Subscription } from 'rxjs';
+import { FormQuestionTypesEnum } from '@service-proxies/models';
+import { QuestionBase } from '../shared/question.base';
+import { QuestionSharedModule } from '../shared/shared.module';
+import type { QuestionModel } from '../models/question';
+import type { AnswerValue } from '../../runtime/state/answer-state.types';
+import { DynamicDataHttpLoader, type DynamicDataOption } from '../../runtime/data/dynamic-data-http-loader';
+import { DynamicDataRendererController, type DynamicDataRendererSnapshot } from '../../runtime/data/dynamic-data-renderer-controller';
+import type { RetailAuditItemState } from '../../runtime/data/dynamic-data-question-runtime';
+import { createRetailAuditProductFormulaContext, type RetailAuditFormulaChildAnswer } from '../../runtime/session/retail-audit-product-formula-context';
+import { resolveSurveyVisibility } from '../../runtime/visibility/visibility-engine';
+import { resolveLegacyGlobalVariableText } from '../../runtime/session/legacy-global-variable-text';
+import { DynamicDataRefreshCoordinator } from '../../runtime/data/dynamic-data-refresh-coordinator';
+import {
+  buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildChoice,
+  isRetailAuditChildEditorSupported, isRetailAuditChildInputType, isRetailAuditChildLongText, isRetailAuditChildLocation,
+  isRetailAuditChildSkuCount, getRetailAuditSkuCountRows, updateRetailAuditSkuCountRows,
+  isRetailAuditChildMultiChoice, isRetailAuditChildPriority, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
+  type RetailAuditChildNode,
+  type RetailAuditChildFormulaProjection,
+} from './retail-audit-child-state';
+
+type RetailAuditQuestionModel = QuestionModel & {
+  answer?: readonly RetailAuditItemState[] | null;
+  selectedList?: readonly RetailAuditItemState[];
+};
+
+@Component({
+  selector: 'question-retail-audit',
+  imports: [QuestionSharedModule],
+  templateUrl: './RetailAudit.html',
+  styleUrl: './RetailAudit.scss',
+})
+export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
+  private readonly loader = inject(DynamicDataHttpLoader);
+  private readonly refreshCoordinator = inject(DynamicDataRefreshCoordinator);
+  private readonly injector = inject(Injector);
+  private controller?: DynamicDataRendererController;
+  private snapshotSubscription?: Subscription;
+  private controllerInstanceId?: string;
+  private lastFieldFilter = '';
+  private readonly controllerVersion = signal(0);
+  private editorDraftValue: readonly RetailAuditChildNode[] | null = null;
+
+  readonly snapshot = signal<DynamicDataRendererSnapshot | null>(null);
+  readonly searchText = signal('');
+  readonly configurationError = signal<string | null>(null);
+  readonly activeEditor = signal<{ readonly itemId: string; readonly title: string } | null>(null);
+  readonly editorDraft = signal<readonly RetailAuditChildNode[] | null>(null);
+  readonly editorFormulaProjection = signal<RetailAuditChildFormulaProjection | null>(null);
+  readonly editorRows = computed(() => flattenRetailAuditChildRows(this.editorDraft() ?? []));
+  readonly editorCanSave = computed(() => this.editorRows().every((row) =>
+    isRetailAuditChildEditorSupported(row.node)) &&
+    !this.editorFormulaProjection()?.diagnostics?.some(item => item.severity === 'error'));
+  readonly formQuestionTypes = FormQuestionTypesEnum;
+
+  private readonly filterEffect = effect(() => {
+    const question = this.question();
+    const instanceId = this.vote.activeRuntimeAnswerInstanceId();
+    const fieldFilter = question.effectiveFieldValueFilter();
+    question.runtimeEffectRevision();
+    this.controllerVersion();
+    for (const childQuestion of this.vote.questions) childQuestion.runtimeEndForm();
+    const activeEditor = this.activeEditor();
+    if (!this.controller) return;
+    if (instanceId !== this.controllerInstanceId) {
+      this.bindController(question, instanceId);
+      return;
+    }
+    if (fieldFilter !== this.lastFieldFilter) {
+      this.lastFieldFilter = fieldFilter;
+      this.controller.refreshFilter(fieldFilter);
+    }
+    if (activeEditor && this.editorDraftValue) {
+      const product = this.snapshot()?.selectedRetailAuditItems.find(item => item.retailAuditItemId === activeEditor.itemId);
+      const formula = product ? this.projectProductFormula(question, product, this.editorDraftValue) : undefined;
+      this.editorFormulaProjection.set(formula ?? null);
+      this.editorDraftValue = buildRetailAuditChildTree(question, this.vote.questions, this.editorDraftValue, formula);
+      this.editorDraft.set(this.editorDraftValue);
+    }
+  }, { injector: this.injector });
+
+  ngOnInit(): void {
+    this.bindController(this.question(), this.vote.activeRuntimeAnswerInstanceId());
+  }
+  ngOnDestroy(): void {
+    this.snapshotSubscription?.unsubscribe();
+    this.filterEffect.destroy();
+  }
+  search(value: string): void {
+    if (this.disabled()) return;
+    this.searchText.set(value);
+    this.controller?.search(value, this.question().effectiveFieldValueFilter());
+  }
+  add(option: DynamicDataOption): void {
+    if (this.disabled()) return;
+    this.controller?.addRetailAuditProduct(option);
+    this.searchText.set('');
+  }
+  canSelect(option: DynamicDataOption): boolean {
+    const selected = this.snapshot()?.selectedRetailAuditItems ?? [];
+    return this.question().settings?.['canSelectDuplicateItems'] === true ||
+      !selected.some((item) => String(item.identificationCode) === String(option.identificationCode));
+  }
+  remove(item: RetailAuditItemState): void {
+    if (this.disabled()) return;
+    this.controller?.removeRetailAuditProduct(item.retailAuditItemId);
+    if (this.activeEditor()?.itemId === item.retailAuditItemId) this.cancelEditor();
+  }
+  openEditor(item: RetailAuditItemState): void {
+    if (this.disabled()) return;
+    const question = this.question();
+    const formula = this.projectProductFormula(question, item, item.questionChilds);
+    const children = buildRetailAuditChildTree(question, this.vote.questions, item.questionChilds, formula);
+    this.editorFormulaProjection.set(formula ?? null);
+    this.activeEditor.set({ itemId: item.retailAuditItemId, title: item.answerTitle ?? '' });
+    this.editorDraftValue = children;
+    this.editorDraft.set(children);
+  }
+  cancelEditor(): void {
+    this.activeEditor.set(null);
+    this.editorDraftValue = null;
+    this.editorDraft.set(null);
+    this.editorFormulaProjection.set(null);
+  }
+  updateText(questionId: string, value: string): void {
+    const node = this.editorRows().find((row) => row.node.questionId === questionId)?.node;
+    if (!node) return;
+    const numeric = [FormQuestionTypesEnum.Numeric, FormQuestionTypesEnum.Point,
+      FormQuestionTypesEnum.Point_NumericScale, FormQuestionTypesEnum.NPS,
+      FormQuestionTypesEnum.Rating, FormQuestionTypesEnum.Matrix_MultiNumeric]
+      .includes(node.questionType as FormQuestionTypesEnum);
+    const answer: AnswerValue = numeric
+      ? (value.trim() === '' ? '' : Number.isFinite(Number(value)) ? Number(value) : '')
+      : value;
+    this.updateDraft(questionId, answer, []);
+  }
+  updateSingleChoice(questionId: string, optionId: string): void {
+    this.updateDraft(questionId, optionId || null, optionId ? [optionId] : []);
+  }
+  toggleMultiChoice(questionId: string, optionId: string, checked: boolean): void {
+    const node = this.editorRows().find((row) => row.node.questionId === questionId)?.node;
+    if (!node) return;
+    const selected = new Set(node.selectedOptionIds);
+    if (checked) selected.add(optionId); else selected.delete(optionId);
+    const ids = node.options.filter((option) => selected.has(option.id)).map((option) => option.id);
+    this.updateDraft(questionId, ids.join(','), ids);
+  }
+  isOptionSelected(node: RetailAuditChildNode, optionId: string): boolean {
+    return node.selectedOptionIds.includes(optionId);
+  }
+  saveEditor(): void {
+    const editor = this.activeEditor();
+    const draft = this.editorDraft();
+    if (!editor || !draft || !this.controller || !this.editorCanSave()) return;
+    const current = this.snapshot()?.selectedRetailAuditItems.find((item) =>
+      item.retailAuditItemId === editor.itemId);
+    if (!current) return;
+    this.controller.updateRetailAuditProductAnswers(
+      editor.itemId, draft as unknown as readonly unknown[], current.retaliVariables,
+      validateRetailAuditChildTree(draft),
+    );
+    this.cancelEditor();
+  }
+  isContainer(node: RetailAuditChildNode): boolean {
+    return node.questionType === FormQuestionTypesEnum.Group ||
+      node.questionType === FormQuestionTypesEnum.Matrix ||
+      node.questionType === FormQuestionTypesEnum.Matrix_Dynamic;
+  }
+  isChoice(node: RetailAuditChildNode): boolean { return isRetailAuditChildChoice(node); }
+  hasImageOptions(node: RetailAuditChildNode): boolean {
+    return node.options.some(option => !!option.imageUrl);
+  }
+  toggleImageChoice(questionId: string, optionId: string, multiple: boolean): void {
+    if (multiple) {
+      const node = this.editorRows().find(row => row.node.questionId === questionId)?.node;
+      if (!node) return;
+      this.toggleMultiChoice(questionId, optionId, !node.selectedOptionIds.includes(optionId));
+      return;
+    }
+    this.updateSingleChoice(questionId, optionId);
+  }
+  isMultiChoice(node: RetailAuditChildNode): boolean { return isRetailAuditChildMultiChoice(node); }
+  isPriority(node: RetailAuditChildNode): boolean { return isRetailAuditChildPriority(node); }
+  priorityIndex(node: RetailAuditChildNode, optionId: string): number {
+    return node.selectedOptionIds.indexOf(optionId);
+  }
+  togglePriorityOption(questionId: string, optionId: string, checked: boolean): void {
+    const node = this.editorRows().find((row) => row.node.questionId === questionId)?.node;
+    if (!node) return;
+    const selected = [...node.selectedOptionIds];
+    const existing = selected.indexOf(optionId);
+    if (checked && existing < 0) {
+      if (selected.length >= (node.maximumAnswer ?? node.options.length)) return;
+      selected.push(optionId);
+    } else if (!checked && existing >= 0) {
+      selected.splice(existing, 1);
+    }
+    this.updateDraft(questionId, selected.join(','), selected);
+  }
+  movePriorityOption(questionId: string, optionId: string, offset: -1 | 1): void {
+    const node = this.editorRows().find((row) => row.node.questionId === questionId)?.node;
+    if (!node) return;
+    const selected = [...node.selectedOptionIds];
+    const index = selected.indexOf(optionId);
+    const target = index + offset;
+    if (index < 0 || target < 0 || target >= selected.length) return;
+    [selected[index], selected[target]] = [selected[target], selected[index]];
+    this.updateDraft(questionId, selected.join(','), selected);
+  }
+  isLongText(node: RetailAuditChildNode): boolean { return isRetailAuditChildLongText(node); }
+  isLocation(node: RetailAuditChildNode): boolean { return isRetailAuditChildLocation(node); }
+  isSkuCount(node: RetailAuditChildNode): boolean { return isRetailAuditChildSkuCount(node); }
+  skuCountRows(node: RetailAuditChildNode) { return getRetailAuditSkuCountRows(node); }
+  updateSkuCountTotal(questionId: string, optionId: string, raw: string): void {
+    const node = this.editorRows().find((row) => row.node.questionId === questionId)?.node;
+    if (!node) return;
+    const total = raw.trim() === '' ? null : Number.isFinite(Number(raw)) ? Number(raw) : null;
+    this.updateDraft(questionId, updateRetailAuditSkuCountRows(node, optionId, total) as unknown as AnswerValue, []);
+  }
+  isRetailAuditEditorSupported(node: RetailAuditChildNode): boolean { return isRetailAuditChildEditorSupported(node); }
+  inputType(node: RetailAuditChildNode): string { return isRetailAuditChildInputType(node); }
+  isPointSlider(node: RetailAuditChildNode): boolean {
+    return node.questionType === FormQuestionTypesEnum.Point;
+  }
+  isPointScale(node: RetailAuditChildNode): boolean {
+    return node.questionType === FormQuestionTypesEnum.Point_NumericScale ||
+      node.questionType === FormQuestionTypesEnum.NPS;
+  }
+  isRating(node: RetailAuditChildNode): boolean {
+    return node.questionType === FormQuestionTypesEnum.Rating;
+  }
+  isEmoji(node: RetailAuditChildNode): boolean {
+    return node.questionType === FormQuestionTypesEnum.Emoji;
+  }
+  scaleSteps(node: RetailAuditChildNode): readonly number[] {
+    return node.questionType === FormQuestionTypesEnum.NPS
+      ? this.buildSteps(node, 0, 10)
+      : this.buildSteps(node, 1, 5);
+  }
+  ratingSteps(node: RetailAuditChildNode): readonly number[] {
+    return this.buildSteps(node, 0, 100);
+  }
+  ratingGlyph(node: RetailAuditChildNode): string { return getRetailAuditRatingGlyph(node); }
+  isRatingStepFilled(node: RetailAuditChildNode, step: number): boolean {
+    return isRetailAuditRatingStepFilled(node, step);
+  }
+  numericValue(node: RetailAuditChildNode): number {
+    const value = Number(node.answer);
+    return Number.isFinite(value) ? value : (node.minimumAnswer ?? 0);
+  }
+  isValueSelected(node: RetailAuditChildNode, value: number): boolean {
+    return node.answer !== null && node.answer !== '' && Number(node.answer) === value;
+  }
+  setScaleValue(questionId: string, value: number): void {
+    this.updateDraft(questionId, value, []);
+  }
+  clearChildValue(questionId: string): void {
+    this.updateDraft(questionId, null, []);
+  }
+  private buildSteps(node: RetailAuditChildNode, fallbackMin: number, fallbackMax: number, fallbackStep?: number): readonly number[] {
+    const minimum = node.minimumAnswer ?? fallbackMin;
+    const maximum = node.maximumAnswer ?? fallbackMax;
+    const step = fallbackStep ?? node.decimalStep;
+    if (maximum < minimum || step <= 0) return [];
+    const count = Math.floor((maximum - minimum) / step) + 1;
+    if (!Number.isSafeInteger(count) || count > 500) return [];
+    return Object.freeze(Array.from({ length: count }, (_, index) =>
+      Number((minimum + index * step).toFixed(8)),
+    ));
+  }
+
+  private updateDraft(questionId: string, answer: AnswerValue, selectedOptionIds: readonly string[]): void {
+    const draft = this.editorDraftValue;
+    if (draft) {
+      const updated = updateRetailAuditChildAnswer(draft, questionId, answer, selectedOptionIds);
+      const editor = this.activeEditor();
+      const product = editor ? this.snapshot()?.selectedRetailAuditItems.find(item => item.retailAuditItemId === editor.itemId) : undefined;
+      const formula = product ? this.projectProductFormula(this.question(), product, updated) : undefined;
+      this.editorFormulaProjection.set(formula ?? null);
+      this.editorDraftValue = buildRetailAuditChildTree(this.question(), this.vote.questions, updated, formula);
+      this.editorDraft.set(this.editorDraftValue);
+    }
+  }
+  private projectProductFormula(
+    question: QuestionModel,
+    product: RetailAuditItemState,
+    children: readonly unknown[],
+  ): RetailAuditChildFormulaProjection | undefined {
+    const base = this.vote.retailAuditFormulaContextFactory?.();
+    if (!base) return undefined;
+    const built = createRetailAuditProductFormulaContext(
+      base,
+      question.uniqueIdPerForm ?? question.uniqueId ?? '',
+      product,
+      children as readonly RetailAuditFormulaChildAnswer[],
+    );
+    if (!built.isValid || !built.context) {
+      return Object.freeze({
+        questionVisibility: Object.freeze({}),
+        optionVisibility: Object.freeze({}),
+        questionTitles: Object.freeze({}),
+        optionTitles: Object.freeze({}),
+        retaliVariables: Object.freeze({ ...(product.retaliVariables ?? {}) }),
+        diagnostics: built.diagnostics.map(item => ({ ...item, severity: 'error' as const })),
+      });
+    }
+    const evaluation = this.vote.retailAuditFormulaEvaluator?.(built.context);
+    if (!evaluation) return undefined;
+    const visibility = resolveSurveyVisibility(base.definition, base.expressions, evaluation);
+    const qv: Record<string, boolean> = Object.create(null);
+    const ov: Record<string, boolean> = Object.create(null);
+    const qt: Record<string, string> = Object.create(null);
+    const ot: Record<string, string> = Object.create(null);
+    const values: Record<string, unknown> = Object.create(null);
+    const variables: Record<string, string> = { ...(product.retaliVariables ?? {}) };
+    const descendants = new Set<string>();
+    const parent = base.definition.questions.find(item =>
+      item.questionType === FormQuestionTypesEnum.RetailAudit &&
+      (item.uniqueIdPerForm === (question.uniqueIdPerForm ?? '') || item.sourceId === question.uniqueId),
+    );
+    if (parent) {
+      const refs = new Set<string>([parent.id, parent.sourceId, parent.uniqueIdPerForm].filter((value): value is string => !!value));
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (const child of base.definition.questions) {
+          if (descendants.has(child.id) || !child.parentUniqueId || !refs.has(child.parentUniqueId)) continue;
+          descendants.add(child.id);
+          for (const value of [child.id, child.sourceId, child.uniqueIdPerForm]) if (value) refs.add(value);
+          changed = true;
+        }
+      }
+    }
+    for (const item of evaluation.globalVariableValues) {
+      values[item.id] = item.value;
+      const definitionVariable = base.definition.globalVariables.find(variable => variable.id === item.id);
+      if (definitionVariable && definitionVariable.formQuestionUniqueId &&
+          descendants.has(definitionVariable.formQuestionUniqueId)) {
+        variables[definitionVariable.title] = item.value == null ? '' : String(item.value);
+      }
+    }
+    const assign = (
+      target: Record<string, boolean | string>,
+      keys: readonly (string | undefined)[],
+      value: boolean | string,
+    ) => { for (const key of keys) if (key) target[key] = value; };
+    for (const item of base.definition.questions) {
+      const result = visibility.questions.find(value => value.questionId === item.id);
+      assign(qv, [item.id, item.sourceId, item.uniqueIdPerForm,
+        typeof item.source['uniqueId'] === 'string' ? item.source['uniqueId'] : undefined],
+      result?.isVisible === true);
+      const title = resolveLegacyGlobalVariableText(item.title, base.definition.globalVariables, values);
+      if (title !== null) assign(qt, [item.id, item.sourceId, item.uniqueIdPerForm], title);
+      for (const option of item.options) {
+        const optionResult = result?.options.find(value => value.optionId === option.id);
+        assign(ov, [option.id, option.sourceId, option.uniqueIdPerForm], optionResult?.isVisible === true);
+        const optionTitle = resolveLegacyGlobalVariableText(option.title, base.definition.globalVariables, values);
+        if (optionTitle !== null) assign(ot, [option.id, option.sourceId, option.uniqueIdPerForm], optionTitle);
+      }
+    }
+    const diagnostics = [...evaluation.diagnostics, ...visibility.diagnostics].map(item => ({
+      code: item.code,
+      path: item.path,
+      message: item.message,
+      severity: item.severity,
+    }));
+    return Object.freeze({
+      questionVisibility: Object.freeze(qv),
+      optionVisibility: Object.freeze(ov),
+      questionTitles: Object.freeze(qt),
+      optionTitles: Object.freeze(ot),
+      retaliVariables: Object.freeze(variables),
+      diagnostics: Object.freeze(diagnostics),
+    });
+  }
+
+  private bindController(question: QuestionModel, instanceId: string): void {
+    this.snapshotSubscription?.unsubscribe();
+    this.snapshot.set(null);
+    this.controllerInstanceId = instanceId;
+    this.lastFieldFilter = question.effectiveFieldValueFilter();
+    const registration = this.refreshCoordinator.registerQuestion(question, this.vote.formGuid ?? '');
+    if (!registration || registration.mode !== 'retail-audit-autocomplete') {
+      this.configurationError.set('RetailAudit configuration is incomplete (question ID, data source, or form GUID).');
+      this.controller = undefined;
+      this.controllerVersion.update((value) => value + 1);
+      return;
+    }
+    const model = question as RetailAuditQuestionModel;
+    const initialRows = Array.isArray(model.answer) ? model.answer :
+      Array.isArray(model.selectedList) ? model.selectedList : [];
+    this.configurationError.set(null);
+    this.controller = new DynamicDataRendererController(this.loader, this.refreshCoordinator, {
+      instanceId, registration, initialRetailAuditAnswers: initialRows,
+      allowDuplicateRetailAuditItems: question.settings?.['canSelectDuplicateItems'] === true,
+      retailAuditRequired: question.isRequired === true,
+      mandatoryCompletionAllRecords: question.settings?.['mandatoryCompletionAllRecords'] === true,
+      initialFieldValueFilter: this.lastFieldFilter,
+    }, (answer) => this.acceptAnswer(question, answer as readonly RetailAuditItemState[]));
+    this.snapshotSubscription = this.controller.snapshot$.subscribe((state) => {
+      this.snapshot.set(state);
+      question.invalid.set(state.retailAuditValidation.isValid === false);
+      this.syncLegacyFormulaState(question, state);
+    });
+    this.controller.initialize();
+    this.controllerVersion.update((value) => value + 1);
+  }
+  private acceptAnswer(question: QuestionModel, answer: readonly RetailAuditItemState[]): void {
+    const model = question as RetailAuditQuestionModel;
+    const frozen = Object.freeze(answer.map((item) => Object.freeze({
+      ...item, questionChilds: Object.freeze([...item.questionChilds]),
+      retaliVariables: Object.freeze({ ...item.retaliVariables }),
+    })));
+    model.answer = frozen;
+    model.selectedList = frozen;
+    this.publishRuntimeAnswerChange({
+      kind: 'question-value', questionRef: question.uniqueIdPerForm ?? question.uniqueId ?? '',
+      value: JSON.parse(JSON.stringify(frozen)) as AnswerValue,
+    });
+    question.invalid.set(this.snapshot()?.retailAuditValidation.isValid === false);
+  }
+  private syncLegacyFormulaState(question: QuestionModel, state: DynamicDataRendererSnapshot): void {
+    const key = '@Q' + question.fid;
+    const formQuestion = this.vote.form[key] ?? (this.vote.form[key] = {});
+    formQuestion.answer = state.selectedRetailAuditItems.map((item) => item.identificationCode);
+    formQuestion.AnswerTitle = state.selectedRetailAuditItems.map((item) => item.answerTitle ?? '');
+    formQuestion.Data ??= {};
+    for (const field of question.dynamicDataFields ?? []) {
+      const name = field.nameSpace;
+      if (!name) continue;
+      formQuestion.Data[name] = state.selectedRetailAuditItems.map((item) =>
+        item.jsonValuesDictionary?.[name] ?? null);
+    }
+    formQuestion.Data.TotalAnswers = state.totalCount;
+    formQuestion.selectableItemCount = state.totalCount;
+  }
+}

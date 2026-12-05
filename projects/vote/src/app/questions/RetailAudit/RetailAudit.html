@@ -1,0 +1,224 @@
+@let q = question();
+@let state = snapshot();
+<section class="retail-audit" [attr.aria-busy]="state?.loading ?? false">
+  <header class="retail-toolbar">
+    <div class="search-area">
+      <input
+        type="search"
+        [value]="searchText()"
+        [disabled]="disabled()"
+        [placeholder]="'Select' | translate"
+        autocomplete="off"
+        (input)="search($any($event.target).value)"
+      />
+      @if (state?.loading) { <span role="status">{{ 'Loading' | translate }}</span> }
+    </div>
+    <span class="result-count">{{ state?.totalCount ?? 0 }}</span>
+  </header>
+
+  @if (state?.options?.length) {
+    <div class="suggestions" role="listbox" aria-label="Available products">
+      @for (option of state!.options; track option.identificationCode) {
+        <button
+          type="button"
+          role="option"
+          [disabled]="disabled() || !canSelect(option)"
+          (click)="add(option)"
+        >
+          <span>{{ option.answerTitle }}</span><span aria-hidden="true">+</span>
+        </button>
+      }
+    </div>
+  } @else if (state && !state.loading) {
+    <p class="empty-state">{{ 'NotFoundAnyItems' | translate }}</p>
+  }
+
+  <div class="selected-list">
+    @for (item of state?.selectedRetailAuditItems ?? []; track item.retailAuditItemId) {
+      <article class="product-row">
+        <div class="product-info">
+          <strong>{{ item.answerTitle }}</strong>
+          <small>{{ item.identificationCode }}</small>
+        </div>
+        <span class="completion" [class.complete]="item.formValid === true" [class.incomplete]="item.formValid === false">
+          @if (item.formValid === true) { {{ 'Completed' | translate }} }
+          @else if (item.formValid === false) { {{ 'Incomplete' | translate }} }
+          @else { {{ 'NotStarted' | translate }} }
+        </span>
+        <div class="row-actions">
+          <button type="button" [disabled]="disabled()" (click)="openEditor(item)">
+            {{ item.formValid === true ? ('Edit' | translate) : ('Complete' | translate) }}
+          </button>
+          <button type="button" class="remove" [disabled]="disabled()" (click)="remove(item)" [attr.aria-label]="'Remove' | translate">×</button>
+        </div>
+      </article>
+    } @empty {
+      <p class="empty-state">{{ 'NoItemsSelected' | translate }}</p>
+    }
+  </div>
+
+  @if (activeEditor(); as editor) {
+    <section class="child-editor" aria-label="Product questions">
+      <header>
+        <div><small>{{ 'Product' | translate }}</small><h3>{{ editor.title }}</h3></div>
+        <button type="button" [disabled]="disabled()" (click)="cancelEditor()">×</button>
+      </header>
+      @for (row of editorRows(); track row.node.questionId) {
+        <div class="child-question" [style.padding-inline-start.rem]="row.depth * 1.1">
+          <label [attr.for]="'retail-child-' + row.node.questionId">
+            {{ row.node.title }}
+            @if (row.node.isRequired) { <span aria-hidden="true">*</span> }
+          </label>
+          @if (isContainer(row.node)) {
+            <small class="container-hint">{{ 'Group' | translate }}</small>
+          } @else if (isSkuCount(row.node)) {
+            <div class="sku-count-child">
+              @for (sku of skuCountRows(row.node); track sku.questionOptionUniqueId) {
+                <label class="sku-count-row">
+                  <span>{{ sku.answerTitle }}</span>
+                  <input type="number" min="0" step="any" inputmode="decimal"
+                    [value]="sku.total ?? ''" [disabled]="disabled()"
+                    (input)="updateSkuCountTotal(row.node.questionId, sku.questionOptionUniqueId, $any($event.target).value)" />
+                </label>
+              }
+            </div>
+          } @else if (isPriority(row.node)) {
+            <div class="child-options priority-options">
+              @for (option of row.node.options; track option.id) {
+                @if (option.visible) {
+                  <div class="choice priority-choice">
+                    <label>
+                      <input type="checkbox" [checked]="isOptionSelected(row.node, option.id)"
+                        [disabled]="disabled()" (change)="togglePriorityOption(row.node.questionId, option.id, $any($event.target).checked)" />
+                      <span>{{ option.title }}</span>
+                    </label>
+                    @if (priorityIndex(row.node, option.id) >= 0) {
+                      <span class="priority-rank">#{{ priorityIndex(row.node, option.id) + 1 }}</span>
+                      <button type="button" [disabled]="disabled() || priorityIndex(row.node, option.id) === 0"
+                        (click)="movePriorityOption(row.node.questionId, option.id, -1)" aria-label="Move up">↑</button>
+                      <button type="button" [disabled]="disabled() || priorityIndex(row.node, option.id) === row.node.selectedOptionIds.length - 1"
+                        (click)="movePriorityOption(row.node.questionId, option.id, 1)" aria-label="Move down">↓</button>
+                    }
+                  </div>
+                }
+              }
+            </div>
+          } @else if (isEmoji(row.node)) {
+            <div class="emoji-options" role="group" [attr.aria-label]="row.node.title">
+              @for (option of row.node.options; track option.id) {
+                @if (option.visible) {
+                  <button type="button" class="emoji-option"
+                    [class.selected]="isOptionSelected(row.node, option.id)"
+                    [disabled]="disabled()" [attr.aria-pressed]="isOptionSelected(row.node, option.id)"
+                    (click)="updateSingleChoice(row.node.questionId, option.id)">
+                    @if (option.imageUrl) { <img [src]="option.imageUrl" alt="" loading="lazy" /> }
+                    <span>{{ option.title }}</span>
+                  </button>
+                }
+              }
+            </div>
+            @if (!row.node.isRequired && row.node.selectedOptionIds.length) {
+              <button type="button" class="clear-child-value" [disabled]="disabled()"
+                (click)="clearChildValue(row.node.questionId)">{{ 'ClearAnswer' | translate }}</button>
+            }
+          } @else if (isChoice(row.node) && hasImageOptions(row.node)) {
+            <div class="image-choice-options" role="group" [attr.aria-label]="row.node.title">
+              @for (option of row.node.options; track option.id) {
+                @if (option.visible) {
+                  <button type="button" class="image-choice-option"
+                    [class.selected]="isOptionSelected(row.node, option.id)"
+                    [disabled]="disabled()"
+                    [attr.aria-pressed]="isOptionSelected(row.node, option.id)"
+                    (click)="toggleImageChoice(row.node.questionId, option.id, isMultiChoice(row.node))">
+                    @if (option.imageUrl) { <img [src]="option.imageUrl" alt="" loading="lazy" /> }
+                    <span>{{ option.title }}</span>
+                  </button>
+                }
+              }
+            </div>
+            @if (!row.node.isRequired && row.node.selectedOptionIds.length) {
+              <button type="button" class="clear-child-value" [disabled]="disabled()"
+                (click)="clearChildValue(row.node.questionId)">{{ 'ClearAnswer' | translate }}</button>
+            }
+          } @else if (isChoice(row.node) && isMultiChoice(row.node)) {
+            <div class="child-options">
+              @for (option of row.node.options; track option.id) {
+                @if (option.visible) {
+                  <label class="choice">
+                    <input type="checkbox" [checked]="isOptionSelected(row.node, option.id)"
+                      [disabled]="disabled()" (change)="toggleMultiChoice(row.node.questionId, option.id, $any($event.target).checked)" />
+                    <span>{{ option.title }}</span>
+                  </label>
+                }
+              }
+            </div>
+          } @else if (isChoice(row.node)) {
+            <select [id]="'retail-child-' + row.node.questionId" [value]="row.node.selectedOptionIds[0] ?? ''"
+              [disabled]="disabled()" (change)="updateSingleChoice(row.node.questionId, $any($event.target).value)">
+              <option value="">{{ 'SelectOption' | translate }}</option>
+              @for (option of row.node.options; track option.id) {
+                @if (option.visible) { <option [value]="option.id">{{ option.title }}</option> }
+              }
+            </select>
+          } @else if (isLocation(row.node)) {
+            <input [id]="'retail-child-' + row.node.questionId" type="text"
+              inputmode="decimal" autocomplete="off"
+              placeholder="latitude,longitude,zoom"
+              [value]="row.node.answer ?? ''" [disabled]="disabled()"
+              (input)="updateText(row.node.questionId, $any($event.target).value)" />
+          } @else if (isLongText(row.node)) {
+            <textarea [id]="'retail-child-' + row.node.questionId" [value]="row.node.answer ?? ''"
+              [disabled]="disabled()" (input)="updateText(row.node.questionId, $any($event.target).value)"></textarea>
+          } @else if (isPointSlider(row.node)) {
+            <div class="point-slider">
+              <input [id]="'retail-child-' + row.node.questionId" type="range"
+                [min]="row.node.minimumAnswer ?? 0" [max]="row.node.maximumAnswer ?? 100"
+                [step]="row.node.decimalStep" [value]="numericValue(row.node)"
+                [disabled]="disabled()" (input)="updateText(row.node.questionId, $any($event.target).value)" />
+              <output>{{ row.node.answer ?? '—' }}</output>
+            </div>
+          } @else if (isPointScale(row.node)) {
+            <div class="scale-options" role="group" [attr.aria-label]="row.node.title">
+              @for (step of scaleSteps(row.node); track step) {
+                <button type="button" [disabled]="disabled()" [attr.aria-pressed]="isValueSelected(row.node, step)"
+                  (click)="setScaleValue(row.node.questionId, step)">{{ step }}</button>
+              }
+            </div>
+          } @else if (isRating(row.node)) {
+            <div class="rating-options" role="group" [attr.aria-label]="row.node.title">
+              @for (step of ratingSteps(row.node); track step) {
+                <button type="button" [disabled]="disabled()" [class.filled]="isRatingStepFilled(row.node, step)"
+                  [attr.aria-pressed]="isRatingStepFilled(row.node, step)"
+                  [attr.aria-label]="'Rating ' + step"
+                  (click)="setScaleValue(row.node.questionId, step)">{{ ratingGlyph(row.node) }}</button>
+              }
+            </div>
+            @if (!row.node.isRequired && row.node.answer !== null && row.node.answer !== '') {
+              <button type="button" class="clear-child-value" [disabled]="disabled()"
+                (click)="clearChildValue(row.node.questionId)">{{ 'ClearAnswer' | translate }}</button>
+            }
+          } @else if (isRetailAuditEditorSupported(row.node)) {
+            <input [id]="'retail-child-' + row.node.questionId" [type]="inputType(row.node)"
+              [value]="row.node.answer ?? ''" [disabled]="disabled()"
+              (input)="updateText(row.node.questionId, $any($event.target).value)" />
+          } @else {
+            <p class="unsupported">{{ 'ThisQuestionTypeIsNotSupported' | translate }} ({{ row.node.questionType }})</p>
+          }
+        </div>
+      }
+      <footer>
+        <button type="button" [disabled]="disabled()" (click)="cancelEditor()">{{ 'Cancel' | translate }}</button>
+        <button type="button" [disabled]="disabled() || !editorCanSave()" (click)="saveEditor()">{{ 'Save' | translate }}</button>
+      </footer>
+    </section>
+  }
+
+  @if (state?.retailAuditValidation?.required) {
+    <p class="error">{{ 'AnswerToThisQuestionIsRequired' | translate }}</p>
+  }
+  @if (state?.retailAuditValidation?.mandatoryCompletionAllRecords) {
+    <p class="error">{{ 'MandatoryCompletionAllRecordsOnRetailAudit' | translate }}</p>
+  }
+  @if (configurationError()) { <p class="error">{{ configurationError() }}</p> }
+  @if (q.invalid()) { <p class="error">{{ 'AnswerToThisQuestionIsRequired' | translate }}</p> }
+</section>

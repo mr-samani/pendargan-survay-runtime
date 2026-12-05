@@ -1,0 +1,25 @@
+<div class="popup-trigger">
+  <button type="button" [disabled]="disabled()" (click)="open()">
+    {{ question().description || question().title || 'Open section' }}
+  </button>
+</div>
+<dialog #dialog class="popup-dialog" [attr.aria-labelledby]="'popup-title-' + question().uniqueId">
+  <header class="popup-header">
+    <h2 [id]="'popup-title-' + question().uniqueId">{{ question().title }}</h2>
+    <button type="button" class="icon-close" aria-label="Close" (click)="close()">×</button>
+  </header>
+  <div class="popup-content">
+    @for (child of sectionQuestions(); track child.uniqueId) {
+      @if (child.component) {
+        <ng-container [ngComponentOutlet]="child.component" [ngComponentOutletInputs]="childInputs(child)"></ng-container>
+      }
+    }
+    @if (sectionQuestions().length === 0) {
+      <p class="empty-state" role="status">No visible questions in this section</p>
+    }
+  </div>
+  <footer class="popup-actions">
+    <button type="button" class="secondary" [disabled]="disabled()" (click)="reset()">Reset</button>
+    <button type="button" [disabled]="disabled()" (click)="save()">Save</button>
+  </footer>
+</dialog>
