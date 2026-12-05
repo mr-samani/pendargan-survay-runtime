@@ -47,6 +47,9 @@ function createDefinition(): SurveyDefinitionCompilation {
   }));
 }
 
+type FormulaRegistrarForTest = Pick<FormulaEngineService, 'registerFormula'> &
+  Partial<Pick<FormulaEngineService, 'registerFunction'>>;
+
 describe('compileSurveyExpressions', () => {
   it('registers expressions and preserves target/action metadata and dependencies', () => {
     const registerFormula = vi.fn((id: string, expression: string) => ({
@@ -88,6 +91,31 @@ describe('compileSurveyExpressions', () => {
     });
     expect(Object.isFrozen(result)).toBe(true);
     expect(Object.isFrozen(result.expressions[0].dependencies)).toBe(true);
+  });
+
+  it('registers legacy custom functions once before compiling formulas', () => {
+    const registered = new Map<string, (args: unknown[]) => unknown>();
+    const registerFunction = vi.fn((name: string, fn: (args: never[]) => unknown) => {
+      registered.set(name.toLowerCase(), fn as (args: unknown[]) => unknown);
+    });
+    const registerFormula = vi.fn((id: string, expression: string) => ({
+      id, expression, isValid: true, isVolatile: false, dependencies: new Set<string>(),
+    }));
+    const engine = { registerFormula, registerFunction } as unknown as FormulaRegistrarForTest;
+
+    compileSurveyExpressions(createDefinition(), engine);
+    compileSurveyExpressions(createDefinition(), engine);
+
+    expect(registerFunction).toHaveBeenCalledTimes(5);
+    expect([...registered.keys()]).toEqual([
+      'random', 'endswith', 'startswith', 'contains', 'avgweakdata',
+    ]);
+    expect(registered.get('endswith')!(['pendargan', 'gan'])).toBe(true);
+    expect(registered.get('startswith')!(['pendargan', 'pen'])).toBe(true);
+    expect(registered.get('contains')!(['pendargan', 'dar'])).toBe(true);
+    expect(registered.get('avgweakdata')!([1, 2, 1, 6, 2])).toBe(4.67);
+    expect(registered.get('random')!([10, 'stable-key'])).toBeGreaterThanOrEqual(0);
+    expect(registerFormula).toHaveBeenCalledTimes(6);
   });
 
   it('reports invalid active expressions as errors and inactive ones as warnings', () => {
