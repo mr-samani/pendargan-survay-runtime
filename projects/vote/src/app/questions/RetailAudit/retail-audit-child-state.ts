@@ -289,9 +289,10 @@ function isNodeValid(node: RetailAuditChildNode): boolean {
     return isEmpty(node.answer) ? !node.isRequired : parseSurveyLocationAnswer(node.answer) !== null;
   }
   if (node.questionType === FormQuestionTypesEnum.SkuCount) {
-    if (!node.isRequired) return true;
-    const rows = Array.isArray(node.answer) ? node.answer.filter(isRecord) : [];
-    return rows.length > 0 && rows.every((row) => {
+    if (isEmpty(node.answer)) return !node.isRequired;
+    if (!Array.isArray(node.answer) || node.answer.length === 0) return false;
+    const rows = node.answer.filter(isRecord);
+    return rows.length === node.answer.length && rows.every((row) => {
       const value = row['total'];
       if (value === null || value === undefined || value === '') return false;
       const numeric = Number(value);
@@ -299,7 +300,8 @@ function isNodeValid(node: RetailAuditChildNode): boolean {
     });
   }
   if (isRetailAuditChildChoice(node)) {
-    const selectedAreValid = node.selectedOptionIds.every((id) =>
+    const selectedAreUnique = new Set(node.selectedOptionIds).size === node.selectedOptionIds.length;
+    const selectedAreValid = selectedAreUnique && node.selectedOptionIds.every((id) =>
       node.options.some((option) => option.id === id && option.visible));
     const priorityWithinMaximum = node.questionType !== FormQuestionTypesEnum.HasPriority ||
       node.selectedOptionIds.length <= (node.maximumAnswer ?? node.options.length);
