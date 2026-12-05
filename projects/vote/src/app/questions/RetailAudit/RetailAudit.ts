@@ -14,7 +14,7 @@ import { resolveLegacyGlobalVariableText } from '../../runtime/session/legacy-gl
 import { DynamicDataRefreshCoordinator } from '../../runtime/data/dynamic-data-refresh-coordinator';
 import {
   buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildChoice,
-  isRetailAuditChildEditorSupported, isRetailAuditChildInputType, isRetailAuditChildLongText,
+  isRetailAuditChildEditorSupported, isRetailAuditChildInputType, isRetailAuditChildLongText, isRetailAuditChildLocation,
   isRetailAuditChildSkuCount, getRetailAuditSkuCountRows, updateRetailAuditSkuCountRows,
   isRetailAuditChildMultiChoice, isRetailAuditChildPriority, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
   type RetailAuditChildNode,
@@ -198,6 +198,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     this.updateDraft(questionId, selected.join(','), selected);
   }
   isLongText(node: RetailAuditChildNode): boolean { return isRetailAuditChildLongText(node); }
+  isLocation(node: RetailAuditChildNode): boolean { return isRetailAuditChildLocation(node); }
   isSkuCount(node: RetailAuditChildNode): boolean { return isRetailAuditChildSkuCount(node); }
   skuCountRows(node: RetailAuditChildNode) { return getRetailAuditSkuCountRows(node); }
   updateSkuCountTotal(questionId: string, optionId: string, raw: string): void {

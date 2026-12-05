@@ -4,7 +4,7 @@ import type { QuestionModel } from '../models/question';
 import type { AnswerValue } from '../../runtime/state/answer-state.types';
 import {
   buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildEditorSupported,
-  isRetailAuditChildInputType, isRetailAuditChildPriority, isRetailAuditChildSkuCount,
+  isRetailAuditChildInputType, isRetailAuditChildPriority, isRetailAuditChildSkuCount, isRetailAuditChildLocation,
   getRetailAuditSkuCountRows, updateRetailAuditSkuCountRows, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
 } from './retail-audit-child-state';
 function question(uniqueId: string, parentUniqueId: string | null, questionType: FormQuestionTypesEnum): QuestionModel {
@@ -186,6 +186,17 @@ describe('RetailAudit isolated child-answer state', () => {
     expect(isRetailAuditRatingStepFilled(answered[0], 5)).toBe(false);
     expect(getRetailAuditRatingGlyph({ ...tree[0], settings: { ratingQuestionType: 1 } })).toBe('👍');
     expect(getRetailAuditRatingGlyph({ ...tree[0], settings: { ratingQuestionType: 0 } })).toBe('★');
+  });
+
+  it('supports manual Location child coordinates using the legacy latitude,longitude,zoom answer', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const location = question('location', 'retail', FormQuestionTypesEnum.Location);
+    const tree = buildRetailAuditChildTree(root, [location]);
+    expect(isRetailAuditChildLocation(tree[0])).toBe(true);
+    expect(isRetailAuditChildEditorSupported(tree[0])).toBe(true);
+    expect(validateRetailAuditChildTree(updateRetailAuditChildAnswer(tree, 'location-form', '35.7,51.4,18'))).toBe(true);
+    expect(validateRetailAuditChildTree(updateRetailAuditChildAnswer(tree, 'location-form', '100,51.4,18'))).toBe(false);
+    expect(validateRetailAuditChildTree(updateRetailAuditChildAnswer(tree, 'location-form', '35.7,51.4,25'))).toBe(false);
   });
 
   it('restores and edits static SkuCount child rows with the archived answer shape', () => {

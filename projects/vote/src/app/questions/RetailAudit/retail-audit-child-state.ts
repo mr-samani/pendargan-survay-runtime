@@ -2,6 +2,7 @@ import { FormQuestionTypesEnum } from '@service-proxies/models';
 import type { QuestionModel } from '../models/question';
 import type { AnswerValue } from '../../runtime/state/answer-state.types';
 import { validateScalarAnswer } from '../../runtime/validation/scalar-answer-rules';
+import { parseSurveyLocationAnswer } from '../Location/location-answer';
 
 export interface RetailAuditChildOption {
   readonly id: string;
@@ -173,6 +174,7 @@ export function isRetailAuditChildEditorSupported(node: RetailAuditChildNode): b
   return node.questionChilds.length > 0 || CONTAINER_TYPES.has(node.questionType as FormQuestionTypesEnum) ||
     CHOICE_TYPES.has(node.questionType as FormQuestionTypesEnum) ||
     node.questionType === FormQuestionTypesEnum.SkuCount ||
+    node.questionType === FormQuestionTypesEnum.Location ||
     SCALAR_TYPES.has(node.questionType as FormQuestionTypesEnum);
 }
 export function isRetailAuditChildChoice(node: RetailAuditChildNode): boolean {
@@ -236,6 +238,9 @@ export function updateRetailAuditSkuCountRows(
   ));
 }
 
+export function isRetailAuditChildLocation(node: RetailAuditChildNode): boolean {
+  return node.questionType === FormQuestionTypesEnum.Location;
+}
 export function isRetailAuditChildPriority(node: RetailAuditChildNode): boolean {
   return node.questionType === FormQuestionTypesEnum.HasPriority;
 }
@@ -265,6 +270,9 @@ function isNodeValid(node: RetailAuditChildNode): boolean {
   if (!node.isActive || !node.isVisible || node.dontShow || node.endForm) return true;
   if (!node.questionChilds.every(isNodeValid)) return false;
   if (node.questionChilds.length > 0 || CONTAINER_TYPES.has(node.questionType as FormQuestionTypesEnum)) return true;
+  if (node.questionType === FormQuestionTypesEnum.Location) {
+    return isEmpty(node.answer) ? !node.isRequired : parseSurveyLocationAnswer(node.answer) !== null;
+  }
   if (node.questionType === FormQuestionTypesEnum.SkuCount) {
     if (!node.isRequired) return true;
     const rows = Array.isArray(node.answer) ? node.answer.filter(isRecord) : [];
