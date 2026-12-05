@@ -282,6 +282,18 @@ describe('RetailAudit isolated child-answer state', () => {
     expect(isRetailAuditChildInputType(tree[0])).toBe('number');
     expect(isRetailAuditChildInputType(tree[1])).toBe('text');
   });
+  it('fails closed for unknown child question types even when they have descendants', () => {
+    const unsupported = {
+      ...question('unsupported', 'retail', 999 as FormQuestionTypesEnum),
+      questionChilds: [{
+        ...question('nested', 'unsupported', FormQuestionTypesEnum.ShortText),
+        questionChilds: [],
+      }],
+    } as unknown as import('./retail-audit-child-state').RetailAuditChildNode;
+
+    expect(isRetailAuditChildEditorSupported(unsupported)).toBe(false);
+  });
+
   it('returns immutable copies of restored SkuCount rows without freezing API-owned objects', () => {
     const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
     const sku = {
