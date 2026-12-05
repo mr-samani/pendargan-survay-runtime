@@ -296,7 +296,14 @@ describe('RetailAudit isolated child-answer state', () => {
         retaliVariables: { price: '12' },
       }],
     } as unknown as QuestionModel;
-    const tree = buildRetailAuditChildTree(root, [sku]);
+    const tree = buildRetailAuditChildTree(root, [sku], [{
+      questionId: 'sku-form',
+      answer: [{
+        questionOptionUniqueId: 'sku-a-form', answerTitle: 'SKU A', total: 3,
+        history: [1, 2], jsonValuesDictionary: { color: { value: 'blue' } },
+        questionChilds: [{ questionId: 'child', answer: 'saved' }], retaliVariables: { price: '12' },
+      }],
+    }]);
     const original = tree[0].answer as unknown as Record<string, unknown>[];
     const rows = getRetailAuditSkuCountRows(tree[0]);
     expect(rows[0]).not.toBe(original[0]);
