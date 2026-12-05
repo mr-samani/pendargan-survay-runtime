@@ -118,3 +118,10 @@ The project owner explicitly deferred bundle import-chain tracing, Chromium E2E 
 5. Continue host FileUpload/VoiceRecord renderer parity when CDN/device staging is reopened. Keep Chromium E2E, live CDN/Voice staging and import-chain tracing deferred per owner direction.
 
 For implementation details and latest evidence, see ../ai/CURRENT-STATUS.md and ../ai/NEXT-STEPS.md. Update this board in the same commit as every milestone; never mark work Done solely because an abstraction or placeholder exists.
+
+## Runtime hardening — 2026-12-05
+
+- Corrected the RetailAudit dynamic-autocomplete test fixture to inject the API origin, matching the generated QuestionDataService contract (API_BASE_URL + /api/services/app/QuestionData/...). The prior /api test base duplicated the API prefix and caused a false CI failure.
+- Hardened Location answer parsing: require latitude and longitude, reject empty coordinate tokens and reject more than three components; omitted/empty zoom continues to default to 18.
+- Added regression cases for empty latitude/longitude, extra coordinate components and the generated V2 endpoint path.
+- The latest pre-fix CI failure was isolated to one assertion: 86/87 test files passed, with 576 passed, 1 failed and 1 skipped. Production build and bundle-attribution upload had already passed. A new CI run is required before this milestone is considered verified.

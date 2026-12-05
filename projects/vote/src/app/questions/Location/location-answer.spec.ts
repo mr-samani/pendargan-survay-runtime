@@ -18,6 +18,9 @@ describe('Location answer projection', () => {
     expect(parseSurveyLocationAnswer('91,10,18')).toBeNull();
     expect(parseSurveyLocationAnswer('35,181,18')).toBeNull();
     expect(parseSurveyLocationAnswer('x,10')).toBeNull();
+    expect(parseSurveyLocationAnswer('35,,18')).toBeNull();
+    expect(parseSurveyLocationAnswer(',51.4,18')).toBeNull();
+    expect(parseSurveyLocationAnswer('35.7,51.4,18,extra')).toBeNull();
     expect(serializeSurveyLocationAnswer({ latitude: 0, longitude: 0, zoom: 30 })).toBeNull();
   });
 });

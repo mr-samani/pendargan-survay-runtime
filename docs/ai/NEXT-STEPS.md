@@ -1,6 +1,6 @@
 # Next steps
 
-**Updated:** 2026-11-29  
+**Updated:** 2026-12-05  
 **Branch:** `docs/rewrite-foundation`
 
 ## Current implementation state
@@ -31,5 +31,5 @@ The normal production build, Vitest suite and existing runtime profile benchmark
 
 ## Latest verified CI
 
-[GitHub Actions run 46267532840](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/46267532840): production build, test verification, small/medium/large runtime profiles and bundle-attribution artifact upload passed after voice compatibility, KBrowser cleanup and RetailAudit static SkuCount editor/submission coverage. Verification totals: 87 test files, 577 tests passed, 1 skipped.
+Latest verified implementation before the 2026-12-05 merge commit: [run 46267532840](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/46267532840), 87 test files, 577 tests passed, 1 skipped. The merge commit then introduced one failing assertion in the RetailAudit dynamic-autocomplete URL test (86/87 files; 576 passed, 1 failed, 1 skipped). The fixture and Location parser hardening are now corrected; the new CI run is pending.
 

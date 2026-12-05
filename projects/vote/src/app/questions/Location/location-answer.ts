@@ -8,7 +8,7 @@ export interface SurveyLocationCoordinates {
 export function parseSurveyLocationAnswer(value: unknown): SurveyLocationCoordinates | null {
   if (typeof value !== 'string' || !value.trim()) return null;
   const parts = value.split(/،|,/).map(item => item.trim());
-  if (parts.length < 2) return null;
+  if (parts.length < 2 || parts.length > 3 || !parts[0] || !parts[1]) return null;
   const latitude = Number(parts[0]);
   const longitude = Number(parts[1]);
   const zoom = parts[2] ? Number(parts[2]) : 18;

@@ -46,7 +46,7 @@ describe('DynamicDataRefreshCoordinator', () => {
     }));
     const loader = new DynamicDataHttpLoader(
       { post } as unknown as DynamicDataHttpTransport,
-      '/api',
+      '',
     );
     const coordinator = new DynamicDataRefreshCoordinator(loader);
     return { post, loader, coordinator };
@@ -302,7 +302,7 @@ describe('DynamicDataRefreshCoordinator', () => {
       filterValue: 'StoreId eq 12',
     }).status).toBe('requested');
     expect(post).toHaveBeenCalledOnce();
-    expect(post.mock.calls[0][0]).toBe('/api/QuestionData/getDynamicOptionAutoCompleteV2');
+    expect(post.mock.calls[0][0]).toBe('/api/services/app/QuestionData/getDynamicOptionAutoCompleteV2');
     expect(post.mock.calls[0][1]).toMatchObject({
       dynamicDataUniqueId: 'retail-catalog',
       formGuid: 'form-guid',

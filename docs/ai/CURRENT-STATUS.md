@@ -550,3 +550,10 @@ Latest verified implementation CI: [run 46246047923](https://github.com/mr-saman
 ## Submission host and ExpressionTracker follow-up
 
 The host now exposes final and temporary submission actions; the temporary-save action is shown only when the loaded poll sets `allowSaveTempVoter`. Final and accepted partial-payment outcomes trigger a non-blocking call to `/api/services/app/ExpressionTracker/TrackExpression`, built from canonical proposed actions and poll/form metadata. The response's main voter sequential ID is used when no voter ID was supplied by the route. Structured ABP business/validation errors are rendered with their message, details, validation members and code. PollQuota option disabling, remaining-count aggregation and canonical deselection are implemented in a separate pure projection; accepted final submissions also navigate through the submit-result route. Xamarin/native voice bridge integration and live backend save/restore/ExpressionTracker verification remain open.
+
+## Runtime hardening — 2026-12-05
+
+- Corrected the RetailAudit dynamic-autocomplete test fixture to inject the API origin, matching the generated QuestionDataService contract (API_BASE_URL + /api/services/app/QuestionData/...). The prior /api test base duplicated the API prefix and caused a false CI failure.
+- Hardened Location answer parsing: require latitude and longitude, reject empty coordinate tokens and reject more than three components; omitted/empty zoom continues to default to 18.
+- Added regression cases for empty latitude/longitude, extra coordinate components and the generated V2 endpoint path.
+- The latest pre-fix CI failure was isolated to one assertion: 86/87 test files passed, with 576 passed, 1 failed and 1 skipped. Production build and bundle-attribution upload had already passed. A new CI run is required before this milestone is considered verified.
