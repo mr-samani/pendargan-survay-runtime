@@ -206,7 +206,9 @@ export function isRetailAuditChildSkuCount(node: RetailAuditChildNode): boolean 
 /** Mirrors the archived SkuCount initialization without mutating the child definition. */
 export function getRetailAuditSkuCountRows(node: RetailAuditChildNode): readonly RetailAuditSkuCountRow[] {
   if (Array.isArray(node.answer)) {
-    return node.answer.filter(isRecord).map((item) => item as unknown as RetailAuditSkuCountRow);
+    return Object.freeze(node.answer.filter(isRecord).map((item) =>
+      cloneFrozenJson(item) as unknown as RetailAuditSkuCountRow,
+    ));
   }
   const advanced = node.settings['skuAdvanceButtons'] === true;
   return Object.freeze(node.options.map((option) => Object.freeze({
@@ -224,6 +226,19 @@ export function getRetailAuditSkuCountRows(node: RetailAuditChildNode): readonly
     questionChilds: Object.freeze([]),
     retaliVariables: Object.freeze({}),
   })));
+}
+
+function cloneFrozenJson<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return Object.freeze(value.map(item => cloneFrozenJson(item))) as T;
+  }
+  if (value !== null && typeof value === 'object') {
+    const copy = Object.fromEntries(Object.entries(value).map(([key, item]) =>
+      [key, cloneFrozenJson(item)],
+    ));
+    return Object.freeze(copy) as T;
+  }
+  return value;
 }
 
 export function updateRetailAuditSkuCountRows(
