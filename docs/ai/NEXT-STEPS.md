@@ -32,7 +32,7 @@ The normal production build, Vitest suite and existing runtime profile benchmark
 
 ## Latest verified CI
 
-Latest verified CI: [run 47525297479](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/47525297479) passed production build, bundle attribution, small/medium/large runtime profiles and all tests: 87 test files, 581 passed, 1 skipped. The run includes the RetailAudit immutable restored SKU-row regression, legacy custom formula function registration, and real FormulaEngineService parser/evaluation coverage.
+Latest verified CI: [run 47525529263](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/47525529263) passed production build, bundle attribution, small/medium/large runtime profiles and all tests: 87 test files, 582 passed, 1 skipped. The run includes the RetailAudit immutable restored SKU-row regression, fail-closed handling for unsupported child renderers, legacy custom formula function registration, and real FormulaEngineService parser/evaluation coverage.
 
 ## RetailAudit image-choice controls — 2026-12-05
 
