@@ -330,4 +330,44 @@ describe('RetailAudit isolated child-answer state', () => {
     expect((original[0]['history'] as number[])).toEqual([1, 2]);
   });
 
+
+  it('validates optional SkuCount values when present and rejects malformed restored rows', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const sku = {
+      ...question('sku', 'retail', FormQuestionTypesEnum.SkuCount),
+      isRequired: false,
+    } as unknown as QuestionModel;
+    const empty = buildRetailAuditChildTree(root, [sku]);
+    expect(validateRetailAuditChildTree(empty)).toBeUndefined();
+
+    const malformed = buildRetailAuditChildTree(root, [sku], [{
+      questionId: 'sku-form', answer: 'not-an-array',
+    }]);
+    expect(validateRetailAuditChildTree(malformed)).toBe(false);
+
+    const incomplete = buildRetailAuditChildTree(root, [sku], [{
+      questionId: 'sku-form', answer: [{ questionOptionUniqueId: 'sku-a', total: null }],
+    }]);
+    expect(validateRetailAuditChildTree(incomplete)).toBe(false);
+
+    const validZero = buildRetailAuditChildTree(root, [sku], [{
+      questionId: 'sku-form', answer: [{ questionOptionUniqueId: 'sku-a', total: 0 }],
+    }]);
+    expect(validateRetailAuditChildTree(validZero)).toBe(true);
+  });
+
+  it('rejects duplicate selected option IDs in restored choice answers', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const choice = {
+      ...question('choice', 'retail', FormQuestionTypesEnum.MultiSelect),
+      questionOptions: [{ uniqueId: 'option', uniqueIdPerForm: 'option-form', title: 'Option' }],
+    } as unknown as QuestionModel;
+    const tree = buildRetailAuditChildTree(root, [choice], [{
+      questionId: 'choice-form',
+      answer: 'option-form',
+      selectedOptionIds: ['option-form', 'option-form'],
+    }]);
+    expect(validateRetailAuditChildTree(tree)).toBe(false);
+  });
+
 });
