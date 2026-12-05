@@ -1,4 +1,5 @@
-import type { FormulaEngineService } from 'ngx-exp-parser';
+import { FormulaEngineService } from 'ngx-exp-parser';
+import { TestBed } from '@angular/core/testing';
 import {
   ExpressionActionsEnum,
   ExpressionTargetsEnum,
@@ -116,6 +117,22 @@ describe('compileSurveyExpressions', () => {
     expect(registered.get('avgweakdata')!([1, 2, 1, 6, 2])).toBe(4.67);
     expect(registered.get('random')!([10, 'stable-key'])).toBeGreaterThanOrEqual(0);
     expect(registerFormula).toHaveBeenCalledTimes(6);
+  });
+
+  it('evaluates archived custom functions through the actual FormulaEngineService parser', () => {
+    TestBed.configureTestingModule({ providers: [FormulaEngineService] });
+    const engine = TestBed.inject(FormulaEngineService);
+
+    const result = compileSurveyExpressions(createDefinition(), engine);
+
+    expect(result.isValid).toBe(true);
+    expect(engine.eval('endsWith("pendargan", "gan")')).toBe(true);
+    expect(engine.eval('startsWith("pendargan", "pen")')).toBe(true);
+    expect(engine.eval('contains("pendargan", "dar")')).toBe(true);
+    expect(engine.eval('avgWeakData(1, 2, 1, 6, 2)')).toBe(4.67);
+    expect(engine.eval('random(10, "repeatable-key")')).toBe(
+      engine.eval('random(100, "repeatable-key")'),
+    );
   });
 
   it('reports invalid active expressions as errors and inactive ones as warnings', () => {
