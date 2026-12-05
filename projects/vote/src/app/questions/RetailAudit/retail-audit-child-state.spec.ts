@@ -282,4 +282,33 @@ describe('RetailAudit isolated child-answer state', () => {
     expect(isRetailAuditChildInputType(tree[0])).toBe('number');
     expect(isRetailAuditChildInputType(tree[1])).toBe('text');
   });
+  it('returns immutable copies of restored SkuCount rows without freezing API-owned objects', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const sku = {
+      ...question('sku', 'retail', FormQuestionTypesEnum.SkuCount),
+      answer: [{
+        questionOptionUniqueId: 'sku-a-form',
+        answerTitle: 'SKU A',
+        total: 3,
+        history: [1, 2],
+        jsonValuesDictionary: { color: { value: 'blue' } },
+        questionChilds: [{ questionId: 'child', answer: 'saved' }],
+        retaliVariables: { price: '12' },
+      }],
+    } as unknown as QuestionModel;
+    const tree = buildRetailAuditChildTree(root, [sku]);
+    const original = tree[0].answer as unknown as Record<string, unknown>[];
+    const rows = getRetailAuditSkuCountRows(tree[0]);
+    expect(rows[0]).not.toBe(original[0]);
+    expect(rows[0].history).not.toBe(original[0]['history']);
+    expect(rows[0].jsonValuesDictionary).not.toBe(original[0]['jsonValuesDictionary']);
+    expect(Object.isFrozen(rows)).toBe(true);
+    expect(Object.isFrozen(rows[0])).toBe(true);
+    expect(Object.isFrozen(rows[0].history)).toBe(true);
+    expect(Object.isFrozen(rows[0].jsonValuesDictionary)).toBe(true);
+    expect(Object.isFrozen(original[0])).toBe(false);
+    expect(() => (rows[0].history as number[]).push(4)).toThrow();
+    expect((original[0]['history'] as number[])).toEqual([1, 2]);
+  });
+
 });
