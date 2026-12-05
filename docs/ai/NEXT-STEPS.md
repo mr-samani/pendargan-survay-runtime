@@ -31,7 +31,7 @@ The normal production build, Vitest suite and existing runtime profile benchmark
 
 ## Latest verified CI
 
-Latest verified implementation before the 2026-12-05 merge commit: [run 46267532840](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/46267532840), 87 test files, 577 tests passed, 1 skipped. The merge commit then introduced one failing assertion in the RetailAudit dynamic-autocomplete URL test (86/87 files; 576 passed, 1 failed, 1 skipped). The fixture and Location parser hardening are now corrected; the new CI run is pending.
+Latest verified CI: [run 47509522442](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/47509522442) passed production build, bundle attribution, small/medium/large runtime profiles and all tests: 87 test files, 578 passed, 1 skipped. The run includes the RetailAudit image-backed single/multi-choice controls, API endpoint test correction and Location parser hardening.
 
 ## RetailAudit image-choice controls — 2026-12-05
 
