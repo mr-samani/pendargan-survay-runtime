@@ -169,6 +169,18 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
       node.questionType === FormQuestionTypesEnum.Matrix_Dynamic;
   }
   isChoice(node: RetailAuditChildNode): boolean { return isRetailAuditChildChoice(node); }
+  hasImageOptions(node: RetailAuditChildNode): boolean {
+    return node.options.some(option => !!option.imageUrl);
+  }
+  toggleImageChoice(questionId: string, optionId: string, multiple: boolean): void {
+    if (multiple) {
+      const node = this.editorRows().find(row => row.node.questionId === questionId)?.node;
+      if (!node) return;
+      this.toggleMultiChoice(questionId, optionId, !node.selectedOptionIds.includes(optionId));
+      return;
+    }
+    this.updateSingleChoice(questionId, optionId);
+  }
   isMultiChoice(node: RetailAuditChildNode): boolean { return isRetailAuditChildMultiChoice(node); }
   isPriority(node: RetailAuditChildNode): boolean { return isRetailAuditChildPriority(node); }
   priorityIndex(node: RetailAuditChildNode, optionId: string): number {

@@ -154,6 +154,37 @@ describe('RetailAudit isolated child-answer state', () => {
     ]);
     expect(validateRetailAuditChildTree(invalid)).toBe(false);
   });
+  it('projects image-backed single- and multi-choice options for RetailAudit child editors', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const single = {
+      ...question('single-image', 'retail', FormQuestionTypesEnum.UniqueSelectWithImageOptions),
+      questionOptions: [
+        { uniqueId: 'one', uniqueIdPerForm: 'one-form', title: 'One', settings: { imageUrl: '/assets/one.svg' } },
+        { uniqueId: 'two', uniqueIdPerForm: 'two-form', title: 'Two', settings: { imageUrl: '/assets/two.svg' } },
+      ],
+    } as unknown as QuestionModel;
+    const multi = {
+      ...question('multi-image', 'retail', FormQuestionTypesEnum.MultiSelectWithImageOptions),
+      questionOptions: [
+        { uniqueId: 'red', uniqueIdPerForm: 'red-form', title: 'Red', settings: { imageUrl: '/assets/red.svg' } },
+        { uniqueId: 'blue', uniqueIdPerForm: 'blue-form', title: 'Blue', settings: { imageUrl: '/assets/blue.svg' } },
+      ],
+    } as unknown as QuestionModel;
+    const tree = buildRetailAuditChildTree(root, [single, multi]);
+    expect(tree.map(node => node.options.map(option => option.imageUrl))).toEqual([
+      ['/assets/one.svg', '/assets/two.svg'],
+      ['/assets/red.svg', '/assets/blue.svg'],
+    ]);
+    expect(tree.every(isRetailAuditChildEditorSupported)).toBe(true);
+    const selectedSingle = updateRetailAuditChildAnswer(tree, 'single-image-form', 'one-form', ['one-form']);
+    expect(selectedSingle[0].selectedOptionIds).toEqual(['one-form']);
+    const selectedMulti = updateRetailAuditChildAnswer(selectedSingle, 'multi-image-form', 'red-form,blue-form', [
+      'red-form', 'blue-form',
+    ]);
+    expect(selectedMulti[1].selectedOptionIds).toEqual(['red-form', 'blue-form']);
+    expect(validateRetailAuditChildTree(selectedMulti)).toBe(true);
+  });
+
   it('projects legacy Emoji imageUrl settings and supports a single image-backed choice', () => {
     const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
     const emoji = {

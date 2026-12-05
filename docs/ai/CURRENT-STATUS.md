@@ -557,3 +557,9 @@ The host now exposes final and temporary submission actions; the temporary-save 
 - Hardened Location answer parsing: require latitude and longitude, reject empty coordinate tokens and reject more than three components; omitted/empty zoom continues to default to 18.
 - Added regression cases for empty latitude/longitude, extra coordinate components and the generated V2 endpoint path.
 - The latest pre-fix CI failure was isolated to one assertion: 86/87 test files passed, with 576 passed, 1 failed and 1 skipped. Production build and bundle-attribution upload had already passed. A new CI run is required before this milestone is considered verified.
+
+## RetailAudit image-choice controls — 2026-12-05
+
+- Added image-backed option rendering for UniqueSelectWithImageOptions and MultiSelectWithImageOptions inside the RetailAudit child editor. Single-select and multi-select interactions keep the existing canonical selectedOptionIds/answer serialization shape.
+- Added accessible pressed-state buttons, lazy image loading, responsive wrapping, and optional-answer clearing. Existing Emoji-specific presentation remains separate.
+- Added regression coverage for image URL projection, single/multi selection state and child-tree validation. Browser visual parity remains unverified and is still covered by the existing deferred browser-E2E gate.

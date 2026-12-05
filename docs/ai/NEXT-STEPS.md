@@ -33,3 +33,8 @@ The normal production build, Vitest suite and existing runtime profile benchmark
 
 Latest verified implementation before the 2026-12-05 merge commit: [run 46267532840](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/46267532840), 87 test files, 577 tests passed, 1 skipped. The merge commit then introduced one failing assertion in the RetailAudit dynamic-autocomplete URL test (86/87 files; 576 passed, 1 failed, 1 skipped). The fixture and Location parser hardening are now corrected; the new CI run is pending.
 
+## RetailAudit image-choice controls — 2026-12-05
+
+- Added image-backed option rendering for UniqueSelectWithImageOptions and MultiSelectWithImageOptions inside the RetailAudit child editor. Single-select and multi-select interactions keep the existing canonical selectedOptionIds/answer serialization shape.
+- Added accessible pressed-state buttons, lazy image loading, responsive wrapping, and optional-answer clearing. Existing Emoji-specific presentation remains separate.
+- Added regression coverage for image URL projection, single/multi selection state and child-tree validation. Browser visual parity remains unverified and is still covered by the existing deferred browser-E2E gate.
