@@ -1,4 +1,5 @@
-import type { FormulaEngineService } from 'ngx-exp-parser';
+import type { BuiltInFunction, FormulaEngineService } from 'ngx-exp-parser';
+import { createLegacyFormulaFunctions } from '../session/legacy-formula-functions';
 import { ExpressionTargetsEnum } from '@service-proxies/models';
 import type {
   DefinitionDiagnostic,
@@ -48,7 +49,28 @@ export interface SurveyExpressionCompilation {
   readonly isValid: boolean;
 }
 
-type FormulaRegistrar = Pick<FormulaEngineService, 'registerFormula'>;
+type FormulaRegistrar = Pick<FormulaEngineService, 'registerFormula'> &
+  Partial<Pick<FormulaEngineService, 'registerFunction'>>;
+
+const legacyFunctionEngines = new WeakSet<object>();
+
+/** Register archived custom functions before the parser compiles expressions. */
+function registerLegacyFormulaFunctions(engine: FormulaRegistrar): void {
+  if (!engine.registerFunction || legacyFunctionEngines.has(engine)) return;
+
+  const functions = createLegacyFormulaFunctions();
+  const register = engine.registerFunction.bind(engine);
+  register('random', ((args) => functions.random(args[0], args[1])) as BuiltInFunction);
+  register('endsWith', ((args) => functions.endsWith(args[0], args[1])) as BuiltInFunction, { pure: true });
+  register('startsWith', ((args) => functions.startsWith(args[0], args[1])) as BuiltInFunction, { pure: true });
+  register('contains', ((args) => functions.contains(args[0], args[1])) as BuiltInFunction, { pure: true });
+  register('avgWeakData', ((args) => functions.avgWeakData(
+    args[0] as number,
+    ...(args.slice(1) as number[]),
+  )) as BuiltInFunction, { pure: true });
+
+  legacyFunctionEngines.add(engine);
+}
 
 /**
  * Parses each expression once through ngx-exp-parser and captures its dependency
@@ -72,6 +94,8 @@ export function compileSurveyExpressions(
       isValid: false,
     });
   }
+
+  registerLegacyFormulaFunctions(engine);
 
   const expressions = input.definition.expressions.map((source, index) =>
     compileExpression(source, index, input.definition.id, engine, diagnostics),
