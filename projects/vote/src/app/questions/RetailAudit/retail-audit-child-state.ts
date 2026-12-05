@@ -171,7 +171,7 @@ export function isRetailAuditRatingStepFilled(node: RetailAuditChildNode, step: 
 }
 
 export function isRetailAuditChildEditorSupported(node: RetailAuditChildNode): boolean {
-  return node.questionChilds.length > 0 || CONTAINER_TYPES.has(node.questionType as FormQuestionTypesEnum) ||
+  return CONTAINER_TYPES.has(node.questionType as FormQuestionTypesEnum) ||
     CHOICE_TYPES.has(node.questionType as FormQuestionTypesEnum) ||
     node.questionType === FormQuestionTypesEnum.SkuCount ||
     node.questionType === FormQuestionTypesEnum.Location ||
