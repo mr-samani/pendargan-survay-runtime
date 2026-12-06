@@ -6,7 +6,7 @@ import {
   buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditPersistedVariables, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildEditorSupported,
   isRetailAuditChildInputType, isRetailAuditChildPriority, isRetailAuditChildSkuCount, isRetailAuditChildLocation,
   getRetailAuditSkuCountRows, getRetailAuditDynamicSkuRows, isRetailAuditChildDynamicSkuCount,
-  isRetailAuditChildChart, isRetailAuditChildDynamicAnswer, isRetailAuditChildHtmlFrame, isRetailAuditChildRecordsOtherForms,
+  isRetailAuditChildChart, isRetailAuditChildDynamicAnswer, isRetailAuditChildHtmlFrame, isRetailAuditChildRecordsOtherForms, isRetailAuditChildCaptcha,
   updateRetailAuditSkuCountRows, updateRetailAuditChildAnswer, validateRetailAuditChildTree, isRetailAuditChildTreeStructurallyValid,
 } from './retail-audit-child-state';
 function question(uniqueId: string, parentUniqueId: string | null, questionType: FormQuestionTypesEnum): QuestionModel {
@@ -365,6 +365,27 @@ describe('RetailAudit isolated child-answer state', () => {
     expect(validateRetailAuditChildTree(answered)).toBe(true);
   });
 
+  it('renders Captcha children and requires a server-issued validation token', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const captcha = question('captcha', 'retail', FormQuestionTypesEnum.Captcha);
+    const tree = buildRetailAuditChildTree(root, [captcha]);
+    expect(isRetailAuditChildCaptcha(tree[0])).toBe(true);
+    expect(isRetailAuditChildEditorSupported(tree[0])).toBe(true);
+    expect(validateRetailAuditChildTree(tree)).toBeUndefined();
+
+    const invalid = updateRetailAuditChildAnswer(tree, 'captcha-form', {
+      answer: '',
+      validationKey: '',
+    } as unknown as AnswerValue);
+    expect(validateRetailAuditChildTree(invalid)).toBe(false);
+
+    const valid = updateRetailAuditChildAnswer(tree, 'captcha-form', {
+      answer: 'server-validation-guid',
+      validationKey: 'challenge-id',
+    } as unknown as AnswerValue);
+    expect(validateRetailAuditChildTree(valid)).toBe(true);
+  });
+
   it('restores and validates RecordsOtherForms child selections from their initial dynamic options', () => {
     const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
     const records = {
@@ -557,7 +578,6 @@ describe('RetailAudit isolated child-answer state', () => {
       FormQuestionTypesEnum.FileUpload,
       FormQuestionTypesEnum.VoiceRecord,
       FormQuestionTypesEnum.Payment,
-      FormQuestionTypesEnum.Captcha,
       FormQuestionTypesEnum.OpenPopUpSection,
     ];
     const children = hostBoundTypes.map((type, index) =>
