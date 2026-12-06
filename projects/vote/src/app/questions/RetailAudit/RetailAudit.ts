@@ -72,6 +72,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     const activeEditor = this.activeEditor();
     if (!this.controller) return;
     if (instanceId !== this.controllerInstanceId) {
+      this.cancelEditor();
       this.bindController(question, instanceId);
       return;
     }
@@ -109,6 +110,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   }
   ngOnDestroy(): void {
     this.snapshotSubscription?.unsubscribe();
+    this.disposeDynamicSkuChildren();
     this.filterEffect.destroy();
   }
   search(value: string): void {
