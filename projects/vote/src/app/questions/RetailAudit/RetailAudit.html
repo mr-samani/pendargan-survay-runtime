@@ -71,6 +71,36 @@
           </label>
           @if (isContainer(row.node)) {
             <small class="container-hint">{{ 'Group' | translate }}</small>
+          } @else if (isChart(row.node)) {
+            <div class="retail-chart-child">
+              @if (chartLoading(row.node.questionId) && chartRows(row.node.questionId).length === 0) {
+                <small role="status">{{ 'Loading' | translate }}</small>
+              }
+              @if (chartError(row.node.questionId); as chartMessage) {
+                <small class="error" role="alert">{{ chartMessage }}</small>
+              }
+              @if (chartRows(row.node.questionId).length > 0) {
+                <div class="retail-chart-legend">
+                  @for (series of row.node.settings['chartSetting'] ?? []; track $index) {
+                    <span>{{ series.title }}</span>
+                  }
+                </div>
+                <div class="retail-chart-data">
+                  @for (chartRow of chartRows(row.node.questionId); track $index) {
+                    <div class="retail-chart-row">
+                      <strong>{{ chartRow.category }}</strong>
+                      <div>
+                        @for (value of chartRow.values; track value.seriesTitle) {
+                          <span><b>{{ value.seriesTitle }}</b> {{ value.value | number:'1.0-2' }}</span>
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              } @else if (!chartLoading(row.node.questionId) && !chartError(row.node.questionId)) {
+                <small>{{ 'NoData' | translate }}</small>
+              }
+            </div>
           } @else if (isSkuCount(row.node)) {
             <div class="sku-count-child">
               @for (sku of skuCountRows(row.node); track sku.questionOptionUniqueId) {
