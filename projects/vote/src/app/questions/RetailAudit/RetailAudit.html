@@ -239,6 +239,42 @@
             <small class="container-hint">{{ 'Group' | translate }}</small>
           } @else if (isMatrixCell(row.node)) {
             <ng-container></ng-container>
+          } @else if (isDynamicAnswer(row.node)) {
+            @let answerState = dynamicAnswerSnapshot(row.node.questionId);
+            <div class="dynamic-answer-child">
+              <input type="search"
+                [value]="dynamicAnswerSearchValue(row.node.questionId)"
+                [disabled]="disabled()"
+                [placeholder]="'Select' | translate"
+                autocomplete="off"
+                (input)="searchDynamicAnswer(row.node, $any($event.target).value)" />
+              @if (answerState?.loading) { <small role="status">{{ 'Loading' | translate }}</small> }
+              @if (answerState?.options?.length) {
+                <div class="dynamic-answer-suggestions" role="listbox">
+                  @for (option of answerState!.options; track option.identificationCode) {
+                    <button type="button" role="option"
+                      [disabled]="disabled()"
+                      [attr.aria-selected]="answerState?.selectedAnswer?.identificationCode === option.identificationCode"
+                      (click)="selectDynamicAnswer(row.node, option)">
+                      {{ option.answerTitle }}
+                    </button>
+                  }
+                </div>
+              } @else if (answerState && !answerState.loading && !answerState.error) {
+                <small>{{ 'NotFoundAnyItems' | translate }}</small>
+              }
+              @if (answerState?.selectedAnswer; as selected) {
+                <div class="dynamic-answer-selected"><strong>{{ selected.answerTitle }}</strong>
+                  @if (!row.node.isRequired) {
+                    <button type="button" class="remove" [disabled]="disabled()"
+                      (click)="clearDynamicAnswer(row.node)" [attr.aria-label]="'ClearAnswer' | translate">×</button>
+                  }
+                </div>
+              }
+              @if (answerState?.error) {
+                <small class="error" role="alert">{{ 'DataCouldNotBeLoaded' | translate }}</small>
+              }
+            </div>
           } @else if (isChart(row.node)) {
             <div class="retail-chart-child">
               @if (chartLoading(row.node.questionId) && chartRows(row.node.questionId).length === 0) {
