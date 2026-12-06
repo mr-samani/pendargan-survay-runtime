@@ -238,17 +238,21 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
       child.isActive && child.isVisible && !child.dontShow && !child.endForm);
   }
   matrixColumns(node: RetailAuditChildNode): readonly RetailAuditChildNode['options'][number][] {
-    return this.matrixRows(node)[0]?.options.filter(option => option.visible) ?? [];
+    return node.questionChilds[0]?.options.filter(option => option.visible) ?? [];
   }
   matrixRowOptions(node: RetailAuditChildNode): readonly RetailAuditChildNode['options'][number][] {
     return node.options.filter(option => option.visible);
   }
   matrixGroups(node: RetailAuditChildNode): readonly (readonly RetailAuditChildNode[])[] {
-    const rows = this.matrixRows(node);
+    const rows = node.questionChilds;
     const width = node.matrixParts === 2 ? 2 : 1;
     const groups: RetailAuditChildNode[][] = [];
     for (let index = 0; index + width <= rows.length; index += width) {
-      groups.push(rows.slice(index, index + width));
+      const group = rows.slice(index, index + width);
+      const first = group[0];
+      if (first?.isActive && first.isVisible && !first.dontShow && !first.endForm) {
+        groups.push(group);
+      }
     }
     return groups;
   }
@@ -318,7 +322,8 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   isLongText(node: RetailAuditChildNode): boolean { return isRetailAuditChildLongText(node); }
   isLocation(node: RetailAuditChildNode): boolean { return isRetailAuditChildLocation(node); }
   locationValue(questionId: string, key: keyof SurveyLocationCoordinates): string {
-    const value = this.locationDrafts()[questionId]?.[key];
+    const node = this.editorRows().find(row => row.node.questionId === questionId)?.node;
+    const value = (this.locationDrafts()[questionId] ?? parseSurveyLocationAnswer(node?.answer))?.[key];
     return typeof value === 'number' && Number.isFinite(value) ? String(value) : '';
   }
   locationError(questionId: string): string | null {
