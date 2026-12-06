@@ -15,7 +15,8 @@ function question(uniqueId: string, parentUniqueId: string | null, questionType:
     effectiveTitle: () => uniqueId, canShow: () => true,
   } as unknown as QuestionModel;
 }
-describe('RetailAudit isolated child-answer state', () => {\n
+describe('RetailAudit isolated child-answer state', () => {
+
   it('persists evaluated product-local variables and falls back to restored values without a projection', () => {
     const restored = Object.freeze({ region: 'north', tier: '1' });
     const evaluated = Object.freeze({ region: 'south', tier: '2' });

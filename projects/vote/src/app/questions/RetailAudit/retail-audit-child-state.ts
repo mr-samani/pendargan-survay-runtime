@@ -40,7 +40,8 @@ export function getRetailAuditPersistedVariables(
 ): Readonly<Record<string, string>> {
   return projection?.retaliVariables ?? current;
 }
-\nexport interface RetailAuditChildRow {
+
+export interface RetailAuditChildRow {
   readonly node: RetailAuditChildNode;
   readonly depth: number;
 }
