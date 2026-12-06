@@ -25,14 +25,15 @@ class FakeTransport implements FileUploadTransport {
 }
 
 function createRecorder(): BrowserVoiceRecorder {
+  let recorderState = 'inactive';
   const recorder: MediaRecorderLike = {
-    state: 'inactive',
+    get state() { return recorderState; },
     ondataavailable: null,
     onstop: null,
     onerror: null,
-    start() { this.state = 'recording'; },
+    start() { recorderState = 'recording'; },
     stop() {
-      this.state = 'inactive';
+      recorderState = 'inactive';
       this.ondataavailable?.({ data: new Blob(['voice'], { type: 'audio/ogg' }) });
       this.onstop?.();
     },
