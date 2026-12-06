@@ -1,6 +1,6 @@
 # Renderer migration status
 
-**Updated:** 2026-11-29  
+**Updated:** 2026-12-06  
 **Branch:** `docs/rewrite-foundation`
 
 ## Implemented
@@ -33,3 +33,8 @@ Chromium E2E, live CDN/Voice staging and import-chain tracing remain deferred pe
 ## RetailAudit child-renderer boundary
 
 The product editor supports scalar, choice/image-choice, Emoji, Rating, HasPriority, static/dynamic SKU, Chart, Location, Matrix, Matrix_Dynamic, Group and DynamicAnswer children. Save is deliberately blocked when a visible child has no concrete editor. FileUpload, VoiceRecord, Payment, Captcha, HtmlFrame, RecordsOtherForms and OpenPopUpSection remain host-bound gaps in the nested product editor; they must be integrated with their respective upload, recorder, payment, CAPTCHA, content, cross-form and navigation contracts before being advertised as supported. The generic question registry must not be used as a substitute for these product-scoped contracts.
+
+
+## Exhaustive question-type inventory
+
+The generated `FormQuestionTypesEnum` contains 42 concrete question types. The generic lazy renderer registry now explicitly classifies all 42: 39 have concrete lazy renderer registrations and are loaded by the registry coverage test; FileUpload, VoiceRecord and Payment are explicitly classified as Vote-host-integrated types and are intentionally not registered as generic question components. A regression test asserts that the renderer and host-integrated sets are disjoint and exactly cover the generated enum, so a newly generated question type cannot silently fall through unclassified.
