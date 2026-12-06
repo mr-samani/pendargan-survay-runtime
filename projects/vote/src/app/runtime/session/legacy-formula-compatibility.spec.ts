@@ -283,6 +283,43 @@ describe('legacy formula compatibility adapter', () => {
     expect(projection.answerStates['Qmatrixfid.Arowafid.Number']).toBe(15.25);
     expect(projection.answerStates['Qmatrixfid.Arowbfid.Number']).toBeNull();
   });
+
+  it('preserves the archived space-split dependency list without deduplicating tokens', () => {
+    expect(splitLegacyFormulaVariables('  @Qx.Text #Qx.Text [%Amount%] {{Qy.Record.Data.code}} @Qx.Text  '))
+      .toEqual(['Qx.Text', 'Qx.Text', '[%Amount%]', '{{Qy.Record.Data.code}}', 'Qx.Text']);
+  });
+
+  it('replaces every exact-case answer marker and leaves differently-cased markers untouched', () => {
+    const result = replaceLegacyFormulaPipeline(
+      '@Qx.Text == "first" || @Qx.Text == "second" || @qx.text == "third"',
+      ['Qx.Text', 'qx.text'],
+      { 'Qx.Text': '"answer"', 'qx.text': '"lower"' },
+    );
+    expect(result.formula).toContain('"answer" == "first"');
+    expect(result.formula).toContain('"answer" == "second"');
+    expect(result.formula).toContain('"lower" == "third"');
+    expect(result.missingVariables).toEqual([]);
+  });
+
+  it('replaces a missing answer marker with null only when the marker is present', () => {
+    const result = replaceLegacyFormulaPipeline(
+      '@Missing > 0 && true',
+      ['Missing', 'NotReferenced'],
+      {},
+    );
+    expect(result.formula.trim()).toBe('null > 0 && true');
+    expect(result.missingVariables).toEqual(['Missing']);
+  });
+
+  it('retains the archived answer-token replacement inside quoted text when space-delimited', () => {
+    const result = replaceLegacyFormulaPipeline(
+      '"literal @Qx.Text token" == "literal @Qx.Text token"',
+      ['Qx.Text'],
+      { 'Qx.Text': '"answer"' },
+    );
+    expect(result.formula).toContain('"literal "answer" token"');
+  });
+
 });
   it('inserts answer-state string fragments without quoting them a second time', () => {
     const result = replaceLegacyFormulaPipeline(
