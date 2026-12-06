@@ -235,13 +235,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
       child.isActive && child.isVisible && !child.dontShow && !child.endForm);
   }
   matrixDynamicLayout(node: RetailAuditChildNode) {
-    return buildMatrixDynamicLayout(node.questionChilds.map(child => ({
-      uniqueId: child.sourceId,
-      uniqueIdPerForm: child.questionId,
-      title: child.title,
-      description: child.description ?? '',
-      questionType: child.questionType,
-    })), node.matrixParts);
+    return buildMatrixDynamicLayout(node.questionChilds, node.matrixParts);
   }
   isContainer(node: RetailAuditChildNode): boolean {
     return node.questionType === FormQuestionTypesEnum.Group ||
