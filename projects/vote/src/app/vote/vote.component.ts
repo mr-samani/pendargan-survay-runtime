@@ -447,9 +447,15 @@ export class VoteComponent implements OnInit, OnDestroy {
       },
     );
     if (!payload) return;
-    this.expressionTracking.track(payload).subscribe({
-      error: (error) => console.warn('[Survey runtime] Expression tracking failed after submission:', error),
-    });
+    try {
+      this.expressionTracking.track(payload).subscribe({
+        error: (error) => console.warn('[Survey runtime] Expression tracking failed after submission:', error),
+      });
+    } catch (error) {
+      // A telemetry failure must never prevent the payment host callback or
+      // change the already-accepted final/partial submission outcome.
+      console.warn('[Survey runtime] Expression tracking could not be started after submission:', error);
+    }
   }
 
   get isRuntimeReady(): boolean {
