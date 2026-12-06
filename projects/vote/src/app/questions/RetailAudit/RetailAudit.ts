@@ -18,7 +18,7 @@ import { parseSurveyLocationAnswer, serializeSurveyLocationAnswer, type SurveyLo
 import { buildMatrixDynamicLayout, projectVisibleMatrixDynamicLayout } from '../MatrixDynamic/matrix-dynamic-layout';
 import {
   buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditPersistedVariables, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildChoice,
-  isRetailAuditChildEditorSupported, isRetailAuditChildInputType, isRetailAuditChildLongText, isRetailAuditChildLocation,
+  isRetailAuditChildEditorSupported, isRetailAuditChildTreeStructurallyValid, isRetailAuditChildInputType, isRetailAuditChildLongText, isRetailAuditChildLocation,
   isRetailAuditChildSkuCount, getRetailAuditSkuCountRows, isRetailAuditChildDynamicSkuCount,
   getRetailAuditDynamicSkuRows, isRetailAuditChildChart, updateRetailAuditSkuCountRows,
   isRetailAuditChildMultiChoice, isRetailAuditChildPriority, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
@@ -72,8 +72,8 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   readonly locationBusyIds = signal<ReadonlySet<string>>(new Set());
 
   readonly editorRows = computed(() => flattenRetailAuditChildRows(this.editorDraft() ?? []));
-  readonly editorCanSave = computed(() => this.editorRows().every((row) =>
-    isRetailAuditChildEditorSupported(row.node)) &&
+  readonly editorCanSave = computed(() => isRetailAuditChildTreeStructurallyValid(this.editorDraft() ?? []) &&
+    this.editorRows().every((row) => isRetailAuditChildEditorSupported(row.node)) &&
     !this.editorFormulaProjection()?.diagnostics?.some(item => item.severity === 'error'));
   readonly formQuestionTypes = FormQuestionTypesEnum;
 
