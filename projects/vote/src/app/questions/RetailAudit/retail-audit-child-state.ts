@@ -215,9 +215,19 @@ export function isRetailAuditChildSkuCount(node: RetailAuditChildNode): boolean 
 /** Mirrors the archived SkuCount initialization without mutating the child definition. */
 export function getRetailAuditSkuCountRows(node: RetailAuditChildNode): readonly RetailAuditSkuCountRow[] {
   if (Array.isArray(node.answer)) {
-    return Object.freeze(node.answer.filter(isRecord).map((item) =>
-      cloneFrozenJson(item) as unknown as RetailAuditSkuCountRow,
-    ));
+    return Object.freeze(node.answer.filter(isRecord).map((item) => {
+      const row = cloneFrozenJson(item);
+      const quantity = Number(row['quantity']);
+      const history = Array.isArray(row['history'])
+        ? row['history'].filter((value): value is number =>
+          typeof value === 'number' && Number.isFinite(value))
+        : [];
+      return Object.freeze({
+        ...row,
+        quantity: Number.isFinite(quantity) && quantity > 0 ? quantity : 1,
+        history: Object.freeze(history),
+      }) as unknown as RetailAuditSkuCountRow;
+    }));
   }
   const advanced = node.settings['skuAdvanceButtons'] === true;
   return Object.freeze(node.options.map((option) => Object.freeze({
