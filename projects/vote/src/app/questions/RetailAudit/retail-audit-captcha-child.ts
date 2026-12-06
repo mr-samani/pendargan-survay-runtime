@@ -64,7 +64,7 @@ export class RetailAuditCaptchaChild implements OnDestroy {
   private validationSubscription?: Subscription;
 
   get captchaEndpoint(): string {
-    return (this.apiBaseUrl ?? '').replace(/\\/+$/, '') + '/simple-captcha-endpoint.ashx';
+    return (this.apiBaseUrl ?? '').replace(/\/+$/, '') + '/simple-captcha-endpoint.ashx';
   }
 
   ngOnDestroy(): void {
@@ -97,7 +97,7 @@ export class RetailAuditCaptchaChild implements OnDestroy {
     this.validationSubscription?.unsubscribe();
     this.checking.set(true);
     this.error.set(null);
-    const base = (this.apiBaseUrl ?? '').replace(/\\/+$/, '');
+    const base = (this.apiBaseUrl ?? '').replace(/\/+$/, '');
     this.validationSubscription = this.http.post<unknown>(
       base + '/api/services/app/VoterAnswerDetailValidation/ValidateVoterAnswerDetailData',
       request,
