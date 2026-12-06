@@ -144,3 +144,10 @@ For implementation details and latest evidence, see ../ai/CURRENT-STATUS.md and 
 
 - Added an exact output assertion for the archived normalizer's representative expression `@Q1.Number>=10&&@Q2.Number<20||[%Amount%]==0`, including normalized operators, global-variable placeholder and legacy leading/trailing whitespace.
 - Verified by [GitHub Actions run 47617816950](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/47617816950): production build and bundle attribution passed; 87 test files passed, 592 tests passed and 1 was skipped; opt-in runtime benchmarks completed successfully.
+
+
+## Legacy wrapped answer-token substitution fixtures — 2026-12-06
+
+- Added regression fixtures for wrapped `[%Global%]` and `{{Question.Record.Data.field}}` tokens across tabs/newlines, plus replacement fragments containing JavaScript replacement metacharacters such as `$&`. The runtime intentionally uses callback-based replacement so answer data is not reinterpreted as `String.replace` replacement syntax; this is a safety hardening, not byte-for-byte reproduction of that legacy edge case.
+- Verified by [GitHub Actions run 47618487714](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/47618487714): production build, bundle attribution, unit tests and opt-in runtime benchmarks passed — 87 test files, 594 tests passed, 1 skipped.
+- Further source inspection found an evaluator parity blocker: archived `ExpEvaluator` has two modes selected by `expressionCaseSensitive` (JavaScript `new Function` vs MathJS with loose equality and operator/`math.` normalization). The current `ngx-exp-parser` evaluator does not model both modes; for example its string-based equality returns false for `true == 1`, while JavaScript loose equality returns true. Keep SESSION-002 open and retain the archived evaluator as the production oracle until this is addressed with differential fixtures.

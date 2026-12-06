@@ -595,3 +595,11 @@ The host now exposes final and temporary submission actions; the temporary-save 
 - Added an exact normalized-string regression for `@Q1.Number>=10&&@Q2.Number<20||[%Amount%]==0`, pinning the archived operator spacing and boundary whitespace rather than checking only token presence.
 - [GitHub Actions run 47617816950](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/47617816950) passed production build, bundle attribution, 87 test files, 592 passed, 1 skipped and opt-in runtime benchmarks.
 - The fixture covers one representative expression only. Full production expression corpus, expressionCaseSensitive mode and end-to-end evaluation parity remain outstanding.
+
+
+## Legacy wrapped answer-token fixtures and evaluator parity review — 2026-12-06
+
+- Added fixtures for `[%Global%]` and `{{Question.Record.Data.field}}` answer-state tokens spanning tabs/newlines, and for literal preservation of replacement fragments containing `$&`. The latter intentionally hardens the old replacement behavior: the new callback-based replacement keeps user answer text from being interpreted as JavaScript replacement-string syntax.
+- [GitHub Actions run 47618487714](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/47618487714) passed: production build, bundle attribution, 87 test files, 594 passed, 1 skipped and opt-in runtime benchmarks.
+- Source review of archived `expression-evaluator.ts` confirms separate JavaScript and MathJS execution modes selected by `expressionCaseSensitive`. The current `ngx-exp-parser` implementation does not reproduce that mode split; its string-coercion equality makes `true == 1` false, unlike JavaScript loose equality. MathJS mode also performs legacy `math.` and logical-operator normalization before evaluation. This is a concrete open compatibility blocker, not a passing-parity claim. SESSION-002 remains open; keep the archived evaluator as oracle.
+- Existing quality warnings remain: initial bundle attribution is 1.04 MB and npm reports one High severity vulnerability. No bundle or audit remediation was included here.
