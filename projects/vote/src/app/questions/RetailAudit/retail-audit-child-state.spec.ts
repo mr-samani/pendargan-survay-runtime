@@ -382,7 +382,7 @@ describe('RetailAudit isolated child-answer state', () => {
     expect(isRetailAuditChildRecordsOtherForms(untouched[0])).toBe(true);
     expect(isRetailAuditChildEditorSupported(untouched[0])).toBe(true);
     expect(untouched[0].options).toMatchObject([{ id: '42', title: 'Previous record', identificationCode: 42 }]);
-    expect(validateRetailAuditChildTree(untouched)).toBe(false);
+    expect(validateRetailAuditChildTree(untouched)).toBeUndefined();
 
     const restored = buildRetailAuditChildTree(root, [records], [{
       questionId: 'records-form',
