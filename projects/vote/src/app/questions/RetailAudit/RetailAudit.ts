@@ -20,7 +20,7 @@ import {
   buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditPersistedVariables, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildChoice,
   isRetailAuditChildEditorSupported, isRetailAuditChildTreeStructurallyValid, isRetailAuditChildInputType, isRetailAuditChildLongText, isRetailAuditChildLocation,
   isRetailAuditChildSkuCount, getRetailAuditSkuCountRows, isRetailAuditChildDynamicSkuCount,
-  getRetailAuditDynamicSkuRows, isRetailAuditChildChart, isRetailAuditChildDynamicAnswer, isRetailAuditChildHtmlFrame, updateRetailAuditSkuCountRows,
+  getRetailAuditDynamicSkuRows, isRetailAuditChildChart, isRetailAuditChildDynamicAnswer, isRetailAuditChildHtmlFrame, isRetailAuditChildRecordsOtherForms, updateRetailAuditSkuCountRows,
   isRetailAuditChildMultiChoice, isRetailAuditChildPriority, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
   type RetailAuditChildNode,
   type RetailAuditChildFormulaProjection,
@@ -443,6 +443,22 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
 
   isDynamicAnswer(node: RetailAuditChildNode): boolean { return isRetailAuditChildDynamicAnswer(node); }
   isHtmlFrame(node: RetailAuditChildNode): boolean { return isRetailAuditChildHtmlFrame(node); }
+  isRecordsOtherForms(node: RetailAuditChildNode): boolean { return isRetailAuditChildRecordsOtherForms(node); }
+  selectRecordsOtherForms(node: RetailAuditChildNode, optionId: string): void {
+    if (this.disabled()) return;
+    const option = node.options.find(item => item.id === optionId && item.visible);
+    if (!option) {
+      this.updateDraft(node.questionId, null, []);
+      return;
+    }
+    const identificationCode = option.identificationCode ?? option.id;
+    this.updateDraft(node.questionId, {
+      identificationCode,
+      id: identificationCode,
+      answerTitle: option.title,
+      jsonValuesDictionary: { ...(option.jsonValuesDictionary ?? {}) },
+    }, [option.id]);
+  }
   isChart(node: RetailAuditChildNode): boolean { return isRetailAuditChildChart(node); }
   chartRows(questionId: string): readonly SurveyChartRow[] {
     return this.chartRowsByQuestion()[questionId] ?? [];
