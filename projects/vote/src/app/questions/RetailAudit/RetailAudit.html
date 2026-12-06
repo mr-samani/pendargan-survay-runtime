@@ -218,6 +218,7 @@
             }
           } @else if (isRetailAuditEditorSupported(row.node)) {
             <input [id]="'retail-child-' + row.node.questionId" [type]="inputType(row.node)"
+              [attr.inputmode]="inputType(row.node) === 'tel' ? 'tel' : null"
               [value]="row.node.answer ?? ''" [disabled]="disabled()"
               (input)="updateText(row.node.questionId, $any($event.target).value)" />
           } @else {
