@@ -69,8 +69,100 @@
             {{ row.node.title }}
             @if (row.node.isRequired) { <span aria-hidden="true">*</span> }
           </label>
-          @if (isContainer(row.node)) {
+          @if (isMatrix(row.node)) {
+            <div class="retail-matrix-scroll">
+              <table class="retail-matrix">
+                <thead><tr><th scope="col"></th>
+                  @for (option of matrixColumns(row.node); track option.id) {
+                    <th scope="col">{{ option.title }}</th>
+                  }
+                </tr></thead>
+                <tbody>
+                  @for (matrixRow of matrixRows(row.node); track matrixRow.questionId) {
+                    <tr>
+                      <th scope="row">{{ matrixRow.title }}</th>
+                      @for (column of matrixColumns(row.node); track column.id) {
+                        <td>
+                          @if (matrixRow.options.find(option => option.id === column.id); as cellOption) {
+                            @if (matrixRow.questionType === formQuestionTypes.Matrix_Radio) {
+                              <input type="radio" [name]="'retail-matrix-' + matrixRow.questionId"
+                                [checked]="isOptionSelected(matrixRow, cellOption.id)"
+                                [disabled]="disabled() || !cellOption.visible"
+                                (change)="updateSingleChoice(matrixRow.questionId, cellOption.id)" />
+                            } @else {
+                              <input type="checkbox"
+                                [checked]="isOptionSelected(matrixRow, cellOption.id)"
+                                [disabled]="disabled() || !cellOption.visible"
+                                (change)="toggleMultiChoice(matrixRow.questionId, cellOption.id, $any($event.target).checked)" />
+                            }
+                          }
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else if (isMatrixDynamic(row.node)) {
+            @let matrix = matrixDynamicLayout(row.node);
+            @if (!matrix.isValid) {
+              <small class="error" role="alert">{{ 'ChildOfMatrixQuestionsIsInvalid' | translate }}</small>
+            } @else {
+              <div class="retail-matrix-scroll">
+                <table class="retail-matrix">
+                  <thead><tr><th scope="col"></th>
+                    @for (column of matrix.columns; track column.id) {
+                      <th scope="col">{{ column.description }}</th>
+                    }
+                  </tr></thead>
+                  <tbody>
+                    @for (matrixRow of matrix.rows; track matrixRow.id) {
+                      <tr>
+                        <th scope="row">{{ matrixRow.title }}</th>
+                        @for (cell of matrixRow.cells; track cell.questionId) {
+                          <td>
+                            @if (cell.questionType === formQuestionTypes.Matrix_MultiShortText || cell.questionType === formQuestionTypes.ShortText) {
+                              <input type="text" [value]="cell.answer ?? ''" [disabled]="disabled()"
+                                (input)="updateText(cell.questionId, $any($event.target).value)" />
+                            } @else if (cell.questionType === formQuestionTypes.Matrix_MultiNumeric || cell.questionType === formQuestionTypes.Numeric) {
+                              <input type="number" [value]="cell.answer ?? ''" [min]="cell.minimumAnswer ?? null"
+                                [max]="cell.maximumAnswer ?? null" [step]="cell.decimalStep" [disabled]="disabled()"
+                                (input)="updateText(cell.questionId, $any($event.target).value)" />
+                            } @else if (isChoice(cell) && isMultiChoice(cell)) {
+                              <div class="retail-matrix-cell-options">
+                                @for (option of cell.options; track option.id) {
+                                  @if (option.visible) {
+                                    <label><input type="checkbox" [checked]="isOptionSelected(cell, option.id)"
+                                      [disabled]="disabled()"
+                                      (change)="toggleMultiChoice(cell.questionId, option.id, $any($event.target).checked)" />
+                                      {{ option.title }}</label>
+                                  }
+                                }
+                              </div>
+                            } @else if (isChoice(cell)) {
+                              <select [value]="cell.selectedOptionIds[0] ?? ''" [disabled]="disabled()"
+                                (change)="updateSingleChoice(cell.questionId, $any($event.target).value)">
+                                <option value="">{{ 'SelectOption' | translate }}</option>
+                                @for (option of cell.options; track option.id) {
+                                  @if (option.visible) { <option [value]="option.id">{{ option.title }}</option> }
+                                }
+                              </select>
+                            } @else {
+                              <input [type]="inputType(cell)" [value]="cell.answer ?? ''" [disabled]="disabled()"
+                                (input)="updateText(cell.questionId, $any($event.target).value)" />
+                            }
+                          </td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          } @else if (isContainer(row.node)) {
             <small class="container-hint">{{ 'Group' | translate }}</small>
+          } @else if (isMatrixCell(row.node)) {
+            <ng-container></ng-container>
           } @else if (isChart(row.node)) {
             <div class="retail-chart-child">
               @if (chartLoading(row.node.questionId) && chartRows(row.node.questionId).length === 0) {
