@@ -6,7 +6,7 @@ import {
   buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditPersistedVariables, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildEditorSupported,
   isRetailAuditChildInputType, isRetailAuditChildPriority, isRetailAuditChildSkuCount, isRetailAuditChildLocation,
   getRetailAuditSkuCountRows, getRetailAuditDynamicSkuRows, isRetailAuditChildDynamicSkuCount,
-  isRetailAuditChildChart,
+  isRetailAuditChildChart, isRetailAuditChildDynamicAnswer,
   updateRetailAuditSkuCountRows, updateRetailAuditChildAnswer, validateRetailAuditChildTree, isRetailAuditChildTreeStructurallyValid,
 } from './retail-audit-child-state';
 function question(uniqueId: string, parentUniqueId: string | null, questionType: FormQuestionTypesEnum): QuestionModel {
@@ -363,6 +363,37 @@ describe('RetailAudit isolated child-answer state', () => {
     ]);
     const answered = updateRetailAuditChildAnswer(withOtherAnswer, 'required-text-form', 'done');
     expect(validateRetailAuditChildTree(answered)).toBe(true);
+  });
+
+  it('supports DynamicAnswer child questions and validates the selected dynamic record identity', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const dynamic = {
+      ...question('dynamic-answer', 'retail', FormQuestionTypesEnum.DynamicAnswer),
+      dynamicDataUniqueId: 'products',
+    } as unknown as QuestionModel;
+    const untouched = buildRetailAuditChildTree(root, [dynamic]);
+    expect(isRetailAuditChildDynamicAnswer(untouched[0])).toBe(true);
+    expect(isRetailAuditChildEditorSupported(untouched[0])).toBe(true);
+    expect(validateRetailAuditChildTree(untouched)).toBe(false);
+
+    const restored = buildRetailAuditChildTree(root, [dynamic], [{
+      questionId: 'dynamic-answer-form',
+      answer: {
+        identificationCode: 'SKU-42',
+        answerTitle: 'Product 42',
+        jsonValuesDictionary: { category: 'tools' },
+      },
+    }]);
+    expect(restored[0].answer).toMatchObject({
+      identificationCode: 'SKU-42',
+      answerTitle: 'Product 42',
+    });
+    expect(validateRetailAuditChildTree(restored)).toBe(true);
+
+    const malformed = updateRetailAuditChildAnswer(restored, 'dynamic-answer-form', {
+      answerTitle: 'Missing identifier',
+    } as unknown as AnswerValue);
+    expect(validateRetailAuditChildTree(malformed)).toBe(false);
   });
 
   it('restores Dynamic SkuCount child rows and validates required totals', () => {
