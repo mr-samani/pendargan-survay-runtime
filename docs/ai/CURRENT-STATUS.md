@@ -1,6 +1,6 @@
 # Current status
 
-**Updated:** 2026-12-05  
+**Updated:** 2026-12-06  
 **Working branch:** `docs/rewrite-foundation`  
 **Baseline branch:** `master`  
 **Phase:** 5 — canonical session lifecycle, product-scoped RetailAudit formula contexts, ordered HasPriority child controls, Matrix validation and formula-driven option-title interpolation, Chart/Location/Captcha/HtmlFrame renderer migration, final/temporary/partial submission orchestration, expression tracking and source-aligned PollQuota projection implemented; full visual parity, Xamarin live hybrid-device verification, live backend round trips and legacy formula preprocessing/parser semantics and complete scope parity remain open
@@ -568,3 +568,10 @@ The host now exposes final and temporary submission actions; the temporary-save 
 ## CI verification — 2026-12-05
 
 - Verified by [GitHub Actions run 47509522442](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/47509522442): production build, bundle attribution, runtime profiles and all tests passed — 87 test files, 578 tests passed, 1 skipped.
+
+
+## RetailAudit nested restore-to-submission verification — 2026-12-06
+
+- Added serializer regression fixtures for nested Group/Matrix/Matrix_Dynamic descendants: nested containers flatten into leaf answers in source order, hidden descendants are omitted, and unknown restored child identities fail closed with `RETAIL_AUDIT_CHILD_NOT_IN_DEFINITION` and the offending path.
+- Verified by [GitHub Actions run 47613990580](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/47613990580): production build, bundle attribution, unit tests and opt-in runtime benchmarks all passed.
+- These tests validate the client-side restore/serialization boundary. Live backend save/restore round trips remain open. The next formula milestone is differential testing against the archived `formula.helper.ts` and `expression-evaluator.ts`; no parser preprocessing change is promoted to production without captured parity fixtures.
