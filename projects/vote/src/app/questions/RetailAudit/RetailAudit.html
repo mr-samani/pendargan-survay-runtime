@@ -245,6 +245,7 @@
             <retail-audit-captcha-child
               [questionId]="row.node.questionId"
               [formGuid]="vote.formGuid"
+              [initialAnswer]="$any(row.node.answer)"
               [disabled]="disabled()"
               (validated)="onCaptchaValidated(row.node, $event)" />
           } @else if (isRecordsOtherForms(row.node)) {
