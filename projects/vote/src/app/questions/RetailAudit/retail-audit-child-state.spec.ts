@@ -290,7 +290,10 @@ describe('RetailAudit isolated child-answer state', () => {
       { ...optionalRows[0], total: 3 },
       { ...optionalRows[1], total: null },
     ] as unknown as AnswerValue);
-    expect(validateRetailAuditChildTree(partialOptional)).toBe(true);
+    // Once a SKU row is serialized, each row must have a numeric total even
+    // when the overall question is optional; only an entirely untouched answer
+    // retains the legacy undefined state.
+    expect(validateRetailAuditChildTree(partialOptional)).toBe(false);
 
     const requiredTree = buildRetailAuditChildTree(root, [requiredSku]);
     const requiredRows = getRetailAuditSkuCountRows(requiredTree[0]);
