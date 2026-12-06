@@ -358,6 +358,21 @@ describe('RetailAudit isolated child-answer state', () => {
     expect(isRetailAuditChildEditorSupported(unsupported)).toBe(false);
   });
 
+  it('normalizes missing advanced SkuCount quantity and history fields on restore', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const sku = {
+      ...question('sku', 'retail', FormQuestionTypesEnum.SkuCount),
+      answer: [{ questionOptionUniqueId: 'sku-a-form', answerTitle: 'SKU A', total: 2 }],
+      questionOptions: [{ uniqueId: 'sku-a', uniqueIdPerForm: 'sku-a-form', title: 'SKU A' }],
+    } as unknown as QuestionModel;
+    const tree = buildRetailAuditChildTree(root, [sku]);
+    expect(getRetailAuditSkuCountRows(tree[0])[0]).toMatchObject({
+      quantity: 1,
+      history: [],
+      total: 2,
+    });
+  });
+
   it('returns immutable copies of restored SkuCount rows without freezing API-owned objects', () => {
     const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
     const sku = {
