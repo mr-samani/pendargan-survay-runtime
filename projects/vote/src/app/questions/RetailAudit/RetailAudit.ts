@@ -134,6 +134,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.snapshotSubscription?.unsubscribe();
     this.disposeDynamicSkuChildren();
+    this.locationRequestTokens.clear();
     this.filterEffect.destroy();
   }
   search(value: string): void {
@@ -178,6 +179,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     this.locationDrafts.set({});
     this.locationErrors.set({});
     this.locationBusyIds.set(new Set());
+    this.locationRequestTokens.clear();
   }
   updateText(questionId: string, value: string): void {
     const node = this.editorRows().find((row) => row.node.questionId === questionId)?.node;
