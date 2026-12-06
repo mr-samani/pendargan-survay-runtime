@@ -3,6 +3,7 @@ import type { QuestionModel } from '../models/question';
 import type { AnswerValue } from '../../runtime/state/answer-state.types';
 import { validateScalarAnswer } from '../../runtime/validation/scalar-answer-rules';
 import { parseSurveyLocationAnswer } from '../Location/location-answer';
+import { buildMatrixDynamicLayout } from '../MatrixDynamic/matrix-dynamic-layout';
 
 export interface RetailAuditChildOption {
   readonly id: string;
@@ -17,6 +18,7 @@ export interface RetailAuditChildNode {
   readonly parentUniqueId?: string | null;
   readonly title: string;
   readonly questionType?: FormQuestionTypesEnum;
+  readonly matrixParts?: number | null;
   readonly isRequired: boolean;
   readonly minimumAnswer?: number;
   readonly maximumAnswer?: number;
@@ -105,6 +107,7 @@ export function buildRetailAuditChildTree(
       parentUniqueId: question.parentUniqueId,
       title: projectedText(formulaProjection?.questionTitles, question.uniqueIdPerForm, question.uniqueId) ?? question.effectiveTitle?.() ?? question.title ?? '',
       questionType: question.questionType,
+      matrixParts: question.matrixParts,
       isRequired: question.isRequired === true,
       minimumAnswer: toOptionalFiniteNumber(question.minimumAnswer) ?? defaultMinimum(question.questionType),
       maximumAnswer: toOptionalFiniteNumber(question.maximumAnswer) ?? defaultMaximum(question.questionType),
@@ -303,6 +306,14 @@ export function validateRetailAuditChildTree(nodes: readonly RetailAuditChildNod
 function isNodeValid(node: RetailAuditChildNode): boolean {
   if (!node.isActive || !node.isVisible || node.dontShow || node.endForm) return true;
   if (!node.questionChilds.every(isNodeValid)) return false;
+  if (node.questionType === FormQuestionTypesEnum.Matrix_Dynamic) {
+    const layout = buildMatrixDynamicLayout(node.questionChilds.map(child => ({
+      uniqueId: child.sourceId,
+      uniqueIdPerForm: child.questionId,
+      title: child.title,
+    })), node.matrixParts);
+    if (!layout.isValid) return false;
+  }
   if (node.questionChilds.length > 0 || CONTAINER_TYPES.has(node.questionType as FormQuestionTypesEnum)) return true;
   if (node.questionType === FormQuestionTypesEnum.Location) {
     return isEmpty(node.answer) ? !node.isRequired : parseSurveyLocationAnswer(node.answer) !== null;
