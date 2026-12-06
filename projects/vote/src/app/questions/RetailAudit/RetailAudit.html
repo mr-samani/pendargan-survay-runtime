@@ -348,11 +348,35 @@
               }
             </select>
           } @else if (isLocation(row.node)) {
-            <input [id]="'retail-child-' + row.node.questionId" type="text"
-              inputmode="decimal" autocomplete="off"
-              placeholder="latitude,longitude,zoom"
-              [value]="row.node.answer ?? ''" [disabled]="disabled()"
-              (input)="updateText(row.node.questionId, $any($event.target).value)" />
+            <div class="retail-location-fields">
+              <label>
+                <span>Latitude</span>
+                <input type="number" min="-90" max="90" step="any"
+                  [value]="locationValue(row.node.questionId, 'latitude')" [disabled]="disabled()"
+                  (input)="updateLocationCoordinate(row.node.questionId, 'latitude', $any($event.target).value)" />
+              </label>
+              <label>
+                <span>Longitude</span>
+                <input type="number" min="-180" max="180" step="any"
+                  [value]="locationValue(row.node.questionId, 'longitude')" [disabled]="disabled()"
+                  (input)="updateLocationCoordinate(row.node.questionId, 'longitude', $any($event.target).value)" />
+              </label>
+              <label>
+                <span>Zoom</span>
+                <input type="number" min="0" max="24" step="1"
+                  [value]="locationValue(row.node.questionId, 'zoom') || '18'" [disabled]="disabled()"
+                  (input)="updateLocationCoordinate(row.node.questionId, 'zoom', $any($event.target).value)" />
+              </label>
+            </div>
+            <button type="button" class="retail-location-current"
+              [disabled]="disabled() || locationBusy(row.node.questionId)"
+              (click)="useCurrentLocation(row.node.questionId)">
+              @if (locationBusy(row.node.questionId)) { Getting location… }
+              @else { ⌖ Use my current location }
+            </button>
+            @if (locationError(row.node.questionId); as locationMessage) {
+              <small class="error" role="alert">{{ locationMessage }}</small>
+            }
           } @else if (isLongText(row.node)) {
             <textarea [id]="'retail-child-' + row.node.questionId" [value]="row.node.answer ?? ''"
               [disabled]="disabled()" (input)="updateText(row.node.questionId, $any($event.target).value)"></textarea>
