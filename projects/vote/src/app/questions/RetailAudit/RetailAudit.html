@@ -1,0 +1,564 @@
+@let q = question();
+@let state = snapshot();
+<section class="retail-audit" [attr.aria-busy]="state?.loading ?? false">
+  <header class="retail-toolbar">
+    <div class="search-area">
+      <input
+        type="search"
+        [value]="searchText()"
+        [disabled]="disabled()"
+        [placeholder]="'Select' | translate"
+        autocomplete="off"
+        (input)="search($any($event.target).value)"
+      />
+      @if (state?.loading) { <span role="status">{{ 'Loading' | translate }}</span> }
+    </div>
+    <span class="result-count">{{ state?.totalCount ?? 0 }}</span>
+  </header>
+
+  @if (state?.options?.length) {
+    <div class="suggestions" role="listbox" aria-label="Available products">
+      @for (option of state!.options; track option.identificationCode) {
+        <button
+          type="button"
+          role="option"
+          [disabled]="disabled() || !canSelect(option)"
+          (click)="add(option)"
+        >
+          <span>{{ option.answerTitle }}</span><span aria-hidden="true">+</span>
+        </button>
+      }
+    </div>
+  } @else if (state && !state.loading) {
+    <p class="empty-state">{{ 'NotFoundAnyItems' | translate }}</p>
+  }
+
+  <div class="selected-list">
+    @for (item of state?.selectedRetailAuditItems ?? []; track item.retailAuditItemId) {
+      <article class="product-row">
+        <div class="product-info">
+          <strong>{{ item.answerTitle }}</strong>
+          <small>{{ item.identificationCode }}</small>
+        </div>
+        <span class="completion" [class.complete]="item.formValid === true" [class.incomplete]="item.formValid === false">
+          @if (item.formValid === true) { {{ 'Completed' | translate }} }
+          @else if (item.formValid === false) { {{ 'Incomplete' | translate }} }
+          @else { {{ 'NotStarted' | translate }} }
+        </span>
+        <div class="row-actions">
+          <button type="button" [disabled]="disabled()" (click)="openEditor(item)">
+            {{ item.formValid === true ? ('Edit' | translate) : ('Complete' | translate) }}
+          </button>
+          <button type="button" class="remove" [disabled]="disabled()" (click)="remove(item)" [attr.aria-label]="'Remove' | translate">×</button>
+        </div>
+      </article>
+    } @empty {
+      <p class="empty-state">{{ 'NoItemsSelected' | translate }}</p>
+    }
+  </div>
+
+  @if (activeEditor(); as editor) {
+    <section class="child-editor" aria-label="Product questions">
+      <header>
+        <div><small>{{ 'Product' | translate }}</small><h3>{{ editor.title }}</h3></div>
+        <button type="button" [disabled]="disabled()" (click)="cancelEditor()">×</button>
+      </header>
+      @for (row of editorRows(); track row.node.questionId) {
+        <div class="child-question" [style.padding-inline-start.rem]="row.depth * 1.1">
+          <label [attr.for]="'retail-child-' + row.node.questionId">
+            {{ row.node.title }}
+            @if (row.node.isRequired) { <span aria-hidden="true">*</span> }
+          </label>
+          @if (isMatrix(row.node)) {
+            <div class="retail-matrix-scroll">
+              @if (row.node.matrixParts === 2) {
+                @let groups = matrixGroups(row.node);
+                @if (groups.length > 0) {
+                  <table class="retail-matrix">
+                    <thead>
+                      <tr>
+                        <th scope="col"></th>
+                        <th scope="col" [attr.colspan]="matrixGroupColumnCount(row.node, 0)">{{ groups[0][0].description }}</th>
+                        <th scope="col" [attr.colspan]="matrixGroupColumnCount(row.node, 1)">{{ groups[0][1].description }}</th>
+                      </tr>
+                      <tr>
+                        <th scope="col"></th>
+                        @for (option of matrixGroupColumns(row.node, 0); track $index; let columnIndex = $index) {
+                          @if (matrixGroupColumnVisible(row.node, 0, columnIndex)) { <th scope="col">{{ option.title }}</th> }
+                        }
+                        @for (option of matrixGroupColumns(row.node, 1); track $index; let columnIndex = $index) {
+                          @if (matrixGroupColumnVisible(row.node, 1, columnIndex)) { <th scope="col">{{ option.title }}</th> }
+                        }
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (group of groups; track group[0].questionId) {
+                        <tr>
+                          <th scope="row">{{ matrixGroupTitle(group) }}</th>
+                          @for (column of matrixGroupColumns(row.node, 0); track $index; let columnIndex = $index) {
+                            @if (matrixGroupColumnVisible(row.node, 0, columnIndex)) {
+                              <td>
+                                @if (matrixCellOption(group[0], columnIndex); as option) {
+                                  @if (option.visible) {
+                                    @if (group[0].questionType === formQuestionTypes.Matrix_Radio) {
+                                      <input type="radio" [name]="'retail-matrix-' + group[0].questionId"
+                                        [checked]="isOptionSelected(group[0], option.id)" [disabled]="disabled()"
+                                        (change)="updateSingleChoice(group[0].questionId, option.id)" />
+                                    } @else {
+                                      <input type="checkbox" [checked]="isOptionSelected(group[0], option.id)" [disabled]="disabled()"
+                                        (change)="toggleMultiChoice(group[0].questionId, option.id, $any($event.target).checked)" />
+                                    }
+                                  }
+                                }
+                              </td>
+                            }
+                          }
+                          @for (column of matrixGroupColumns(row.node, 1); track $index; let columnIndex = $index) {
+                            @if (matrixGroupColumnVisible(row.node, 1, columnIndex)) {
+                              <td>
+                                @if (matrixCellOption(group[1], columnIndex); as option) {
+                                  @if (option.visible) {
+                                    @if (group[1].questionType === formQuestionTypes.Matrix_Radio) {
+                                      <input type="radio" [name]="'retail-matrix-' + group[1].questionId"
+                                        [checked]="isOptionSelected(group[1], option.id)" [disabled]="disabled()"
+                                        (change)="updateSingleChoice(group[1].questionId, option.id)" />
+                                    } @else {
+                                      <input type="checkbox" [checked]="isOptionSelected(group[1], option.id)" [disabled]="disabled()"
+                                        (change)="toggleMultiChoice(group[1].questionId, option.id, $any($event.target).checked)" />
+                                    }
+                                  }
+                                }
+                              </td>
+                            }
+                          }
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                }
+              } @else {
+                <table class="retail-matrix">
+                  <thead><tr><th scope="col"></th>
+                    @for (option of matrixColumns(row.node); track $index; let columnIndex = $index) {
+                      @if (matrixColumnVisible(row.node, columnIndex)) {
+                        <th scope="col">{{ option.title }}</th>
+                      }
+                    }
+                  </tr></thead>
+                  <tbody>
+                    @for (matrixRow of matrixRows(row.node); track matrixRow.questionId) {
+                      <tr>
+                        <th scope="row">{{ matrixRow.title }}</th>
+                        @for (column of matrixColumns(row.node); track $index; let columnIndex = $index) {
+                          @if (matrixColumnVisible(row.node, columnIndex)) {
+                            <td>
+                              @if (matrixCellOption(matrixRow, columnIndex); as cellOption) {
+                                @if (cellOption.visible) {
+                                  @if (matrixRow.questionType === formQuestionTypes.Matrix_Radio) {
+                                    <input type="radio" [name]="'retail-matrix-' + matrixRow.questionId"
+                                      [checked]="isOptionSelected(matrixRow, cellOption.id)"
+                                      [disabled]="disabled()"
+                                      (change)="updateSingleChoice(matrixRow.questionId, cellOption.id)" />
+                                  } @else {
+                                    <input type="checkbox"
+                                      [checked]="isOptionSelected(matrixRow, cellOption.id)"
+                                      [disabled]="disabled()"
+                                      (change)="toggleMultiChoice(matrixRow.questionId, cellOption.id, $any($event.target).checked)" />
+                                  }
+                                }
+                              }
+                            </td>
+                          }
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              }
+            </div>
+          } @else if (isMatrixDynamic(row.node)) {
+            @let matrix = matrixDynamicLayout(row.node);
+            @let visibleMatrix = matrixDynamicVisibleLayout(row.node);
+            @if (!matrix.isValid) {
+              <small class="error" role="alert">{{ 'ChildOfMatrixQuestionsIsInvalid' | translate }}</small>
+            } @else {
+              <div class="retail-matrix-scroll">
+                <table class="retail-matrix">
+                  <thead><tr><th scope="col"></th>
+                    @for (column of visibleMatrix.columns; track column.id) {
+                      <th scope="col">{{ column.description }}</th>
+                    }
+                  </tr></thead>
+                  <tbody>
+                    @for (matrixRow of visibleMatrix.rows; track matrixRow.id) {
+                      <tr>
+                        <th scope="row">{{ matrixRow.title }}</th>
+                        @for (cell of matrixRow.cells; track cell.column.id) {
+                          <td>
+                            @if (cell.child; as matrixCell) {
+                              @if (matrixCell.questionType === formQuestionTypes.Matrix_MultiShortText || matrixCell.questionType === formQuestionTypes.ShortText) {
+                                <input type="text" [value]="matrixCell.answer ?? ''" [disabled]="disabled()"
+                                  (input)="updateText(matrixCell.questionId, $any($event.target).value)" />
+                              } @else if (matrixCell.questionType === formQuestionTypes.Matrix_MultiNumeric || matrixCell.questionType === formQuestionTypes.Numeric) {
+                                <input type="number" [value]="matrixCell.answer ?? ''" [min]="matrixCell.minimumAnswer ?? null"
+                                  [max]="matrixCell.maximumAnswer ?? null" [step]="matrixCell.decimalStep" [disabled]="disabled()"
+                                  (input)="updateText(matrixCell.questionId, $any($event.target).value)" />
+                              } @else if (isChoice(matrixCell) && isMultiChoice(matrixCell)) {
+                                <div class="retail-matrix-cell-options">
+                                  @for (option of matrixCell.options; track option.id) {
+                                    @if (option.visible) {
+                                      <label><input type="checkbox" [checked]="isOptionSelected(matrixCell, option.id)"
+                                        [disabled]="disabled()"
+                                        (change)="toggleMultiChoice(matrixCell.questionId, option.id, $any($event.target).checked)" />
+                                        {{ option.title }}</label>
+                                    }
+                                  }
+                                </div>
+                              } @else if (isChoice(matrixCell)) {
+                                <select [value]="matrixCell.selectedOptionIds[0] ?? ''" [disabled]="disabled()"
+                                  (change)="updateSingleChoice(matrixCell.questionId, $any($event.target).value)">
+                                  <option value="">{{ 'SelectOption' | translate }}</option>
+                                  @for (option of matrixCell.options; track option.id) {
+                                    @if (option.visible) { <option [value]="option.id">{{ option.title }}</option> }
+                                  }
+                                </select>
+                              } @else {
+                                <input [type]="inputType(matrixCell)" [value]="matrixCell.answer ?? ''" [disabled]="disabled()"
+                                  (input)="updateText(matrixCell.questionId, $any($event.target).value)" />
+                              }
+                            }
+                          </td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          } @else if (isContainer(row.node)) {
+            <small class="container-hint">{{ 'Group' | translate }}</small>
+          } @else if (isMatrixCell(row.node)) {
+            <ng-container></ng-container>
+          } @else if (isHtmlFrame(row.node)) {
+            <section class="retail-html-frame" [innerHTML]="row.node.title | safeHtml"></section>
+          } @else if (isCaptcha(row.node)) {
+            <retail-audit-captcha-child
+              [questionId]="row.node.questionId"
+              [formGuid]="vote.formGuid"
+              [initialAnswer]="$any(row.node.answer)"
+              [disabled]="disabled()"
+              (validated)="onCaptchaValidated(row.node, $event)" />
+          } @else if (isRecordsOtherForms(row.node)) {
+            <select [id]="'retail-child-' + row.node.questionId"
+              [value]="row.node.selectedOptionIds[0] ?? ''" [disabled]="disabled()"
+              (change)="selectRecordsOtherForms(row.node, $any($event.target).value)">
+              <option value="">{{ 'SelectOption' | translate }}</option>
+              @for (option of row.node.options; track option.id) {
+                @if (option.visible) { <option [value]="option.id">{{ option.title }}</option> }
+              }
+            </select>
+            @if (row.node.options.length === 0) { <small>{{ 'NoData' | translate }}</small> }
+          } @else if (isDynamicAnswer(row.node)) {
+            @let answerState = dynamicAnswerSnapshot(row.node.questionId);
+            <div class="dynamic-answer-child">
+              <input type="search"
+                [value]="dynamicAnswerSearchValue(row.node.questionId)"
+                [disabled]="disabled()"
+                [placeholder]="'Select' | translate"
+                autocomplete="off"
+                (input)="searchDynamicAnswer(row.node, $any($event.target).value)" />
+              @if (answerState?.loading) { <small role="status">{{ 'Loading' | translate }}</small> }
+              @if (answerState?.options?.length) {
+                <div class="dynamic-answer-suggestions" role="listbox">
+                  @for (option of answerState!.options; track option.identificationCode) {
+                    <button type="button" role="option"
+                      [disabled]="disabled()"
+                      [attr.aria-selected]="answerState?.selectedAnswer?.identificationCode === option.identificationCode"
+                      (click)="selectDynamicAnswer(row.node, option)">
+                      {{ option.answerTitle }}
+                    </button>
+                  }
+                </div>
+              } @else if (answerState && !answerState.loading && !answerState.error) {
+                <small>{{ 'NotFoundAnyItems' | translate }}</small>
+              }
+              @if (answerState?.selectedAnswer; as selected) {
+                <div class="dynamic-answer-selected"><strong>{{ selected.answerTitle }}</strong>
+                  @if (!row.node.isRequired) {
+                    <button type="button" class="remove" [disabled]="disabled()"
+                      (click)="clearDynamicAnswer(row.node)" [attr.aria-label]="'ClearAnswer' | translate">×</button>
+                  }
+                </div>
+              }
+              @if (answerState?.error) {
+                <small class="error" role="alert">{{ 'DataCouldNotBeLoaded' | translate }}</small>
+              }
+            </div>
+          } @else if (isChart(row.node)) {
+            <div class="retail-chart-child">
+              @if (chartLoading(row.node.questionId) && chartRows(row.node.questionId).length === 0) {
+                <small role="status">{{ 'Loading' | translate }}</small>
+              }
+              @if (chartError(row.node.questionId); as chartMessage) {
+                <small class="error" role="alert">{{ chartMessage }}</small>
+              }
+              @if (chartRows(row.node.questionId).length > 0) {
+                <div class="retail-chart-data">
+                  @for (chartRow of chartRows(row.node.questionId); track $index) {
+                    <div class="retail-chart-row">
+                      <strong>{{ chartRow.category }}</strong>
+                      <div>
+                        @for (value of chartRow.values; track value.seriesTitle) {
+                          <span><b>{{ value.seriesTitle }}</b> {{ value.value | number:'1.0-2' }}</span>
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              } @else if (!chartLoading(row.node.questionId) && !chartError(row.node.questionId)) {
+                <small>{{ 'NoData' | translate }}</small>
+              }
+            </div>
+          } @else if (isSkuCount(row.node)) {
+            <div class="sku-count-child">
+              @for (sku of skuCountRows(row.node); track sku.questionOptionUniqueId) {
+                <label class="sku-count-row">
+                  <span>{{ sku.answerTitle }}</span>
+                  @if (row.node.settings['skuAdvanceButtons'] === true) {
+                  <div class="sku-count-advanced">
+                    <input type="number" min="1" step="1" inputmode="numeric"
+                      [attr.aria-label]="'Quantity' | translate"
+                      [value]="sku.quantity" [disabled]="disabled()"
+                      (change)="updateSkuCountQuantity(row.node.questionId, sku.questionOptionUniqueId, $any($event.target).value)" />
+                    <button type="button" [disabled]="disabled() || (sku.total ?? 0) <= 0"
+                      (click)="adjustSkuCountTotal(row.node.questionId, sku.questionOptionUniqueId, -1)"
+                      [attr.aria-label]="'Decrease' | translate">−</button>
+                    <button type="button" [disabled]="disabled()"
+                      (click)="adjustSkuCountTotal(row.node.questionId, sku.questionOptionUniqueId, 1)"
+                      [attr.aria-label]="'Increase' | translate">+</button>
+                    <output>{{ sku.total ?? 0 }}</output>
+                    @if (sku.history?.length) {
+                      <small class="sku-count-history">{{ sku.history.join(' · ') }}</small>
+                    }
+                  </div>
+                } @else {
+                  <input type="number" min="0" step="any" inputmode="decimal"
+                    [value]="sku.total ?? ''" [disabled]="disabled()"
+                    (input)="updateSkuCountTotal(row.node.questionId, sku.questionOptionUniqueId, $any($event.target).value)" />
+                }
+                </label>
+              }
+            </div>
+          } @else if (isDynamicSkuCount(row.node)) {
+            @let skuState = dynamicSkuSnapshot(row.node.questionId);
+            <div class="dynamic-sku-child">
+              <input type="search"
+                [value]="dynamicSkuSearchValue(row.node.questionId)"
+                [disabled]="disabled()"
+                [placeholder]="'Select' | translate"
+                (input)="searchDynamicSku(row.node, $any($event.target).value)" />
+              @if (skuState?.loading) { <small role="status">{{ 'Loading' | translate }}</small> }
+              @if (skuState?.options?.length) {
+                <div class="dynamic-sku-suggestions">
+                  @for (option of skuState!.options; track option.identificationCode) {
+                    <button type="button" [disabled]="disabled() || isDynamicSkuSelected(skuState!, option.identificationCode)"
+                      (click)="addDynamicSku(row.node, option)">
+                      {{ option.answerTitle }} <span aria-hidden="true">+</span>
+                    </button>
+                  }
+                </div>
+              }
+              <div class="dynamic-sku-selected">
+                @for (sku of skuState?.selectedSkus ?? []; track sku.identificationCode) {
+                  <div class="dynamic-sku-row">
+                    <strong>{{ sku.answerTitle }}</strong>
+                    @if (row.node.settings['skuAdvanceButtons'] === true) {
+                      <input type="number" min="1" step="1" inputmode="numeric"
+                        [value]="sku.quantity ?? 1" [disabled]="disabled()"
+                        [attr.aria-label]="'Quantity' | translate"
+                        (change)="setDynamicSkuQuantity(row.node, sku.identificationCode, $any($event.target).value)" />
+                      <button type="button" [disabled]="disabled() || (sku.total ?? 0) <= 0"
+                        (click)="adjustDynamicSku(row.node, sku.identificationCode, -1)">−</button>
+                      <button type="button" [disabled]="disabled()"
+                        (click)="adjustDynamicSku(row.node, sku.identificationCode, 1)">+</button>
+                      <output>{{ sku.total ?? 0 }}</output>
+                      @if (sku.history?.length) { <small>{{ sku.history.join(' · ') }}</small> }
+                    } @else {
+                      <input type="number" min="0" step="any" inputmode="decimal"
+                        [value]="sku.total ?? ''" [disabled]="disabled()"
+                        (change)="setDynamicSkuTotal(row.node, sku.identificationCode, $any($event.target).value)" />
+                    }
+                    <button type="button" class="remove" [disabled]="disabled()"
+                      (click)="removeDynamicSku(row.node, sku.identificationCode)"
+                      [attr.aria-label]="'Remove' | translate">×</button>
+                  </div>
+                }
+              </div>
+              <strong class="dynamic-sku-total">{{ 'Total' | translate }}: {{ skuState?.selectedTotal ?? 0 | number }}</strong>
+              @if (skuState?.error) { <small class="error" role="alert">{{ 'DataCouldNotBeLoaded' | translate }}</small> }
+            </div>
+          } @else if (isPriority(row.node)) {
+            <div class="child-options priority-options">
+              @for (option of row.node.options; track option.id) {
+                @if (option.visible) {
+                  <div class="choice priority-choice">
+                    <label>
+                      <input type="checkbox" [checked]="isOptionSelected(row.node, option.id)"
+                        [disabled]="disabled()" (change)="togglePriorityOption(row.node.questionId, option.id, $any($event.target).checked)" />
+                      <span>{{ option.title }}</span>
+                    </label>
+                    @if (priorityIndex(row.node, option.id) >= 0) {
+                      <span class="priority-rank">#{{ priorityIndex(row.node, option.id) + 1 }}</span>
+                      <button type="button" [disabled]="disabled() || priorityIndex(row.node, option.id) === 0"
+                        (click)="movePriorityOption(row.node.questionId, option.id, -1)" aria-label="Move up">↑</button>
+                      <button type="button" [disabled]="disabled() || priorityIndex(row.node, option.id) === row.node.selectedOptionIds.length - 1"
+                        (click)="movePriorityOption(row.node.questionId, option.id, 1)" aria-label="Move down">↓</button>
+                    }
+                  </div>
+                }
+              }
+            </div>
+          } @else if (isEmoji(row.node)) {
+            <div class="emoji-options" role="group" [attr.aria-label]="row.node.title">
+              @for (option of row.node.options; track option.id) {
+                @if (option.visible) {
+                  <button type="button" class="emoji-option"
+                    [class.selected]="isOptionSelected(row.node, option.id)"
+                    [disabled]="disabled()" [attr.aria-pressed]="isOptionSelected(row.node, option.id)"
+                    (click)="updateSingleChoice(row.node.questionId, option.id)">
+                    @if (option.imageUrl) { <img [src]="option.imageUrl" alt="" loading="lazy" /> }
+                    <span>{{ option.title }}</span>
+                  </button>
+                }
+              }
+            </div>
+            @if (!row.node.isRequired && row.node.selectedOptionIds.length) {
+              <button type="button" class="clear-child-value" [disabled]="disabled()"
+                (click)="clearChildValue(row.node.questionId)">{{ 'ClearAnswer' | translate }}</button>
+            }
+          } @else if (isChoice(row.node) && hasImageOptions(row.node)) {
+            <div class="image-choice-options" role="group" [attr.aria-label]="row.node.title">
+              @for (option of row.node.options; track option.id) {
+                @if (option.visible) {
+                  <button type="button" class="image-choice-option"
+                    [class.selected]="isOptionSelected(row.node, option.id)"
+                    [disabled]="disabled()"
+                    [attr.aria-pressed]="isOptionSelected(row.node, option.id)"
+                    (click)="toggleImageChoice(row.node.questionId, option.id, isMultiChoice(row.node))">
+                    @if (option.imageUrl) { <img [src]="option.imageUrl" alt="" loading="lazy" /> }
+                    <span>{{ option.title }}</span>
+                  </button>
+                }
+              }
+            </div>
+            @if (!row.node.isRequired && row.node.selectedOptionIds.length) {
+              <button type="button" class="clear-child-value" [disabled]="disabled()"
+                (click)="clearChildValue(row.node.questionId)">{{ 'ClearAnswer' | translate }}</button>
+            }
+          } @else if (isChoice(row.node) && isMultiChoice(row.node)) {
+            <div class="child-options">
+              @for (option of row.node.options; track option.id) {
+                @if (option.visible) {
+                  <label class="choice">
+                    <input type="checkbox" [checked]="isOptionSelected(row.node, option.id)"
+                      [disabled]="disabled()" (change)="toggleMultiChoice(row.node.questionId, option.id, $any($event.target).checked)" />
+                    <span>{{ option.title }}</span>
+                  </label>
+                }
+              }
+            </div>
+          } @else if (isChoice(row.node)) {
+            <select [id]="'retail-child-' + row.node.questionId" [value]="row.node.selectedOptionIds[0] ?? ''"
+              [disabled]="disabled()" (change)="updateSingleChoice(row.node.questionId, $any($event.target).value)">
+              <option value="">{{ 'SelectOption' | translate }}</option>
+              @for (option of row.node.options; track option.id) {
+                @if (option.visible) { <option [value]="option.id">{{ option.title }}</option> }
+              }
+            </select>
+          } @else if (isLocation(row.node)) {
+            <div class="retail-location-fields">
+              <label>
+                <span>Latitude</span>
+                <input type="number" min="-90" max="90" step="any"
+                  [value]="locationValue(row.node.questionId, 'latitude')" [disabled]="disabled()"
+                  (input)="updateLocationCoordinate(row.node.questionId, 'latitude', $any($event.target).value)" />
+              </label>
+              <label>
+                <span>Longitude</span>
+                <input type="number" min="-180" max="180" step="any"
+                  [value]="locationValue(row.node.questionId, 'longitude')" [disabled]="disabled()"
+                  (input)="updateLocationCoordinate(row.node.questionId, 'longitude', $any($event.target).value)" />
+              </label>
+              <label>
+                <span>Zoom</span>
+                <input type="number" min="0" max="24" step="1"
+                  [value]="locationValue(row.node.questionId, 'zoom') || '18'" [disabled]="disabled()"
+                  (input)="updateLocationCoordinate(row.node.questionId, 'zoom', $any($event.target).value)" />
+              </label>
+            </div>
+            <button type="button" class="retail-location-current"
+              [disabled]="disabled() || locationBusy(row.node.questionId)"
+              (click)="useCurrentLocation(row.node.questionId)">
+              @if (locationBusy(row.node.questionId)) { Getting location… }
+              @else { ⌖ Use my current location }
+            </button>
+            @if (locationError(row.node.questionId); as locationMessage) {
+              <small class="error" role="alert">{{ locationMessage }}</small>
+            }
+          } @else if (isLongText(row.node)) {
+            <textarea [id]="'retail-child-' + row.node.questionId" [value]="row.node.answer ?? ''"
+              [disabled]="disabled()" (input)="updateText(row.node.questionId, $any($event.target).value)"></textarea>
+          } @else if (isPointSlider(row.node)) {
+            <div class="point-slider">
+              <input [id]="'retail-child-' + row.node.questionId" type="range"
+                [min]="row.node.minimumAnswer ?? 0" [max]="row.node.maximumAnswer ?? 100"
+                [step]="row.node.decimalStep" [value]="numericValue(row.node)"
+                [disabled]="disabled()" (input)="updateText(row.node.questionId, $any($event.target).value)" />
+              <output>{{ row.node.answer ?? '—' }}</output>
+            </div>
+          } @else if (isPointScale(row.node)) {
+            <div class="scale-options" role="group" [attr.aria-label]="row.node.title">
+              @for (step of scaleSteps(row.node); track step) {
+                <button type="button" [disabled]="disabled()" [attr.aria-pressed]="isValueSelected(row.node, step)"
+                  (click)="setScaleValue(row.node.questionId, step)">{{ step }}</button>
+              }
+            </div>
+          } @else if (isRating(row.node)) {
+            <div class="rating-options" role="group" [attr.aria-label]="row.node.title">
+              @for (step of ratingSteps(row.node); track step) {
+                <button type="button" [disabled]="disabled()" [class.filled]="isRatingStepFilled(row.node, step)"
+                  [attr.aria-pressed]="isRatingStepFilled(row.node, step)"
+                  [attr.aria-label]="'Rating ' + step"
+                  (click)="setScaleValue(row.node.questionId, step)">{{ ratingGlyph(row.node) }}</button>
+              }
+            </div>
+            @if (!row.node.isRequired && row.node.answer !== null && row.node.answer !== '') {
+              <button type="button" class="clear-child-value" [disabled]="disabled()"
+                (click)="clearChildValue(row.node.questionId)">{{ 'ClearAnswer' | translate }}</button>
+            }
+          } @else if (isRetailAuditEditorSupported(row.node)) {
+            <input [id]="'retail-child-' + row.node.questionId" [type]="inputType(row.node)"
+              [attr.inputmode]="inputType(row.node) === 'tel' ? 'tel' : null"
+              [value]="row.node.answer ?? ''" [disabled]="disabled()"
+              (input)="updateText(row.node.questionId, $any($event.target).value)" />
+          } @else {
+            <p class="unsupported">{{ 'ThisQuestionTypeIsNotSupported' | translate }} ({{ row.node.questionType }})</p>
+          }
+        </div>
+      }
+      <footer>
+        <button type="button" [disabled]="disabled()" (click)="cancelEditor()">{{ 'Cancel' | translate }}</button>
+        <button type="button" [disabled]="disabled() || !editorCanSave()" (click)="saveEditor()">{{ 'Save' | translate }}</button>
+      </footer>
+    </section>
+  }
+
+  @if (state?.retailAuditValidation?.required) {
+    <p class="error">{{ 'AnswerToThisQuestionIsRequired' | translate }}</p>
+  }
+  @if (state?.retailAuditValidation?.mandatoryCompletionAllRecords) {
+    <p class="error">{{ 'MandatoryCompletionAllRecordsOnRetailAudit' | translate }}</p>
+  }
+  @if (configurationError()) { <p class="error">{{ configurationError() }}</p> }
+  @if (q.invalid()) { <p class="error">{{ 'AnswerToThisQuestionIsRequired' | translate }}</p> }
+</section>

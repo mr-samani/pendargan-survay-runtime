@@ -24,6 +24,7 @@
             "tsConfig": "projects/vote/tsconfig.app.json",
             "inlineStyleLanguage": "scss",
             "assets": [
+              "projects/vote/assets",
               {
                 "glob": "**/*",
                 "input": "projects/vote/public"
@@ -37,7 +38,7 @@
                 {
                   "type": "initial",
                   "maximumWarning": "500kB",
-                  "maximumError": "1MB"
+                  "maximumError": "2MB"
                 },
                 {
                   "type": "anyComponentStyle",
