@@ -332,6 +332,39 @@ describe('legacy formula compatibility adapter', () => {
 
 
 
+
+describe('archived answer token replacement contract', () => {
+  it('replaces wrapped global and dynamic-data answer tokens across tabs and newlines', () => {
+    const result = replaceLegacyFormulaValues(
+      '[%Amount%]\\t+\\n{{Qx.Record.Data.code}}',
+      ['[%Amount%]', '{{Qx.Record.Data.code}}'],
+      {
+        '[%Amount%]': 12,
+        '{{Qx.Record.Data.code}}': '"SKU-42"',
+      },
+    );
+
+    expect(result.formula).toBe(' 12 + "SKU-42" ');
+    expect(result.missingVariables).toEqual([]);
+  });
+
+  it('preserves replacement fragments containing JavaScript replacement metacharacters', () => {
+    const result = replaceLegacyFormulaValues(
+      '@Qx.Text == "price"',
+      ['Qx.Text'],
+      { 'Qx.Text': '"price 
+describe('legacy global-variable token replacement', () => { 10"' },
+    );
+
+    // The archived helper passed a replacement string to String.replace, where
+    // 
+describe('legacy global-variable token replacement', () => { expands to the matched token. The runtime deliberately uses a callback
+    // replacement so answer text remains data rather than replacement syntax.
+    expect(result.formula.trim()).toBe('"price 
+describe('legacy global-variable token replacement', () => { 10" == "price"');
+  });
+});
+
 describe('legacy global-variable token replacement', () => {
   it('replaces matching tokens outside string literals case-insensitively', () => {
     const formula = " [%Amount%] > 10 && 'keep [%amount%] literal' == 'keep [%amount%] literal' && [%AMOUNT%] < 50 ";
