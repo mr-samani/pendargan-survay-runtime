@@ -13,6 +13,7 @@ import {
   reconcileDynamicSkuOptions,
   removeDynamicSku,
   setDynamicSkuTotal,
+  setDynamicSkuQuantity,
   sumDynamicSkuTotals,
   type DynamicDataQuestionRuntimeRegistration,
   type DynamicSkuItemState,
@@ -230,6 +231,10 @@ export class DynamicDataRendererController {
 
   setSkuTotal(identificationCode: string | number, total: number | null): boolean {
     return this.commitSkus(setDynamicSkuTotal(this.selectedSkus, identificationCode, total));
+  }
+
+  setSkuQuantity(identificationCode: string | number, quantity: number): boolean {
+    return this.commitSkus(setDynamicSkuQuantity(this.selectedSkus, identificationCode, quantity));
   }
 
   get selectedSkuTotal(): number {
