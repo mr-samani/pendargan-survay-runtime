@@ -80,11 +80,6 @@
                 <small class="error" role="alert">{{ chartMessage }}</small>
               }
               @if (chartRows(row.node.questionId).length > 0) {
-                <div class="retail-chart-legend">
-                  @for (series of row.node.settings['chartSetting'] ?? []; track $index) {
-                    <span>{{ series.title }}</span>
-                  }
-                </div>
                 <div class="retail-chart-data">
                   @for (chartRow of chartRows(row.node.questionId); track $index) {
                     <div class="retail-chart-row">
