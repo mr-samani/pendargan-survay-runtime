@@ -6,7 +6,7 @@ import {
   buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditPersistedVariables, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildEditorSupported,
   isRetailAuditChildInputType, isRetailAuditChildPriority, isRetailAuditChildSkuCount, isRetailAuditChildLocation,
   getRetailAuditSkuCountRows, getRetailAuditDynamicSkuRows, isRetailAuditChildDynamicSkuCount,
-  isRetailAuditChildChart, isRetailAuditChildDynamicAnswer, isRetailAuditChildHtmlFrame,
+  isRetailAuditChildChart, isRetailAuditChildDynamicAnswer, isRetailAuditChildHtmlFrame, isRetailAuditChildRecordsOtherForms,
   updateRetailAuditSkuCountRows, updateRetailAuditChildAnswer, validateRetailAuditChildTree, isRetailAuditChildTreeStructurallyValid,
 } from './retail-audit-child-state';
 function question(uniqueId: string, parentUniqueId: string | null, questionType: FormQuestionTypesEnum): QuestionModel {
@@ -363,6 +363,33 @@ describe('RetailAudit isolated child-answer state', () => {
     ]);
     const answered = updateRetailAuditChildAnswer(withOtherAnswer, 'required-text-form', 'done');
     expect(validateRetailAuditChildTree(answered)).toBe(true);
+  });
+
+  it('restores and validates RecordsOtherForms child selections from their initial dynamic options', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const records = {
+      ...question('records', 'retail', FormQuestionTypesEnum.RecordsOtherForms),
+      dynamicDataUniqueId: 'previous-forms',
+      initialDynamicDataAnswer: [{
+        dynamicDataUniqueId: 'previous-forms',
+        identificationCode: 42,
+        answerTitle: 'Previous record',
+        ordering: 0,
+        jsonValuesDictionary: { status: 'approved' },
+      }],
+    } as unknown as QuestionModel;
+    const untouched = buildRetailAuditChildTree(root, [records]);
+    expect(isRetailAuditChildRecordsOtherForms(untouched[0])).toBe(true);
+    expect(isRetailAuditChildEditorSupported(untouched[0])).toBe(true);
+    expect(untouched[0].options).toMatchObject([{ id: '42', title: 'Previous record', identificationCode: 42 }]);
+    expect(validateRetailAuditChildTree(untouched)).toBe(false);
+
+    const restored = buildRetailAuditChildTree(root, [records], [{
+      questionId: 'records-form',
+      answer: { identificationCode: 42, id: 42, answerTitle: 'Previous record', jsonValuesDictionary: { status: 'approved' } },
+    }]);
+    expect(restored[0].selectedOptionIds).toEqual(['42']);
+    expect(validateRetailAuditChildTree(restored)).toBe(true);
   });
 
   it('renders HtmlFrame children as sanitized read-only content without requiring an answer', () => {
