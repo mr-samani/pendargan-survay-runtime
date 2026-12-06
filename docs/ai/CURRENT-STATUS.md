@@ -589,3 +589,9 @@ The host now exposes final and temporary submission actions; the temporary-save 
 - Extended archived compatibility tests for the exact space-split dependency list (duplicates preserved; only leading `@`/`#` stripped), exact-case answer marker replacement, replacing every occurrence, missing referenced values becoming `null`, and the legacy behavior that can replace a space-delimited answer token inside quoted text.
 - These cases were derived from `PREVIUOS_SOURCE/app/vote/services/logic.service.ts` (`replaceFormulaValues`) and `PREVIUOS_SOURCE/app/vote/helpers/formula.helper.ts` (`splitFormulaBySpace` / `replaceReplaceAllFunction`). They characterize token processing only; full formula normalization and evaluation parity remain unproven.
 - [GitHub Actions run 47617705348](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/47617705348) passed: production build, bundle attribution, 87 test files, 591 passed, 1 skipped, and opt-in runtime benchmarks. The report still shows the initial bundle budget warning (1.03 MB initial total; main chunk 579.93 kB raw) and one High npm audit finding; neither was changed in this milestone.
+
+## Exact legacy formula normalization fixture — 2026-12-06
+
+- Added an exact normalized-string regression for `@Q1.Number>=10&&@Q2.Number<20||[%Amount%]==0`, pinning the archived operator spacing and boundary whitespace rather than checking only token presence.
+- [GitHub Actions run 47617816950](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/47617816950) passed production build, bundle attribution, 87 test files, 592 passed, 1 skipped and opt-in runtime benchmarks.
+- The fixture covers one representative expression only. Full production expression corpus, expressionCaseSensitive mode and end-to-end evaluation parity remain outstanding.

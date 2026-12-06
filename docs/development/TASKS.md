@@ -139,3 +139,8 @@ For implementation details and latest evidence, see ../ai/CURRENT-STATUS.md and 
 - Added source-derived regression fixtures for legacy space-split dependency tokens (including duplicate dependencies and `#`/`@` prefix stripping), exact-case answer-token replacement, all-occurrence replacement, missing-token-to-null behavior, and the archived replacement behavior inside space-delimited quoted text.
 - These tests exercise the compatibility adapter against the archived `LogicService.replaceFormulaValues` and `formula.helper.ts` contracts. They do not yet prove complete `cleanUpFormula` + evaluator parity or expressionCaseSensitive mode parity.
 - Verified by [GitHub Actions run 47617705348](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/47617705348): production build and bundle attribution passed; 87 test files passed, 591 tests passed and 1 was skipped; opt-in runtime benchmarks completed successfully.
+
+## Exact legacy formula normalization fixture — 2026-12-06
+
+- Added an exact output assertion for the archived normalizer's representative expression `@Q1.Number>=10&&@Q2.Number<20||[%Amount%]==0`, including normalized operators, global-variable placeholder and legacy leading/trailing whitespace.
+- Verified by [GitHub Actions run 47617816950](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/47617816950): production build and bundle attribution passed; 87 test files passed, 592 tests passed and 1 was skipped; opt-in runtime benchmarks completed successfully.
