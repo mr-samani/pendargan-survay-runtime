@@ -3,7 +3,7 @@ import { FormQuestionTypesEnum } from '@service-proxies/models';
 import type { QuestionModel } from '../models/question';
 import type { AnswerValue } from '../../runtime/state/answer-state.types';
 import {
-  buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildEditorSupported,
+  buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditPersistedVariables, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildEditorSupported,
   isRetailAuditChildInputType, isRetailAuditChildPriority, isRetailAuditChildSkuCount, isRetailAuditChildLocation,
   getRetailAuditSkuCountRows, updateRetailAuditSkuCountRows, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
 } from './retail-audit-child-state';
@@ -15,7 +15,18 @@ function question(uniqueId: string, parentUniqueId: string | null, questionType:
     effectiveTitle: () => uniqueId, canShow: () => true,
   } as unknown as QuestionModel;
 }
-describe('RetailAudit isolated child-answer state', () => {
+describe('RetailAudit isolated child-answer state', () => {\n
+  it('persists evaluated product-local variables and falls back to restored values without a projection', () => {
+    const restored = Object.freeze({ region: 'north', tier: '1' });
+    const evaluated = Object.freeze({ region: 'south', tier: '2' });
+    expect(getRetailAuditPersistedVariables(restored, {
+      retaliVariables: evaluated,
+    })).toBe(evaluated);
+    expect(getRetailAuditPersistedVariables(restored, null)).toBe(restored);
+    expect(getRetailAuditPersistedVariables(restored)).toBe(restored);
+  });
+
+
   it('builds nested Group/Matrix descendants and keeps edits immutable', () => {
     const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
     const group = question('group', 'retail', FormQuestionTypesEnum.Group);

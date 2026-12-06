@@ -32,7 +32,15 @@ export interface RetailAuditChildNode {
   readonly questionChilds: readonly RetailAuditChildNode[];
 }
 export interface RetailAuditChildFormulaProjection { readonly questionVisibility?: Readonly<Record<string, boolean>>; readonly optionVisibility?: Readonly<Record<string, boolean>>; readonly questionTitles?: Readonly<Record<string, string>>; readonly optionTitles?: Readonly<Record<string, string>>; readonly retaliVariables?: Readonly<Record<string, string>>; readonly diagnostics?: readonly { readonly code: string; readonly path: string; readonly message: string; readonly severity?: 'error' | 'warning' }[]; }
-export interface RetailAuditChildRow {
+
+/** Prefer freshly evaluated product-local variables; retain restored values if no formula projection exists. */
+export function getRetailAuditPersistedVariables(
+  current: Readonly<Record<string, string>>,
+  projection?: RetailAuditChildFormulaProjection | null,
+): Readonly<Record<string, string>> {
+  return projection?.retaliVariables ?? current;
+}
+\nexport interface RetailAuditChildRow {
   readonly node: RetailAuditChildNode;
   readonly depth: number;
 }

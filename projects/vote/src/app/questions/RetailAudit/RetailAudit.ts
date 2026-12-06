@@ -13,7 +13,7 @@ import { resolveSurveyVisibility } from '../../runtime/visibility/visibility-eng
 import { resolveLegacyGlobalVariableText } from '../../runtime/session/legacy-global-variable-text';
 import { DynamicDataRefreshCoordinator } from '../../runtime/data/dynamic-data-refresh-coordinator';
 import {
-  buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildChoice,
+  buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditPersistedVariables, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildChoice,
   isRetailAuditChildEditorSupported, isRetailAuditChildInputType, isRetailAuditChildLongText, isRetailAuditChildLocation,
   isRetailAuditChildSkuCount, getRetailAuditSkuCountRows, updateRetailAuditSkuCountRows,
   isRetailAuditChildMultiChoice, isRetailAuditChildPriority, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
@@ -158,7 +158,8 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
       item.retailAuditItemId === editor.itemId);
     if (!current) return;
     this.controller.updateRetailAuditProductAnswers(
-      editor.itemId, draft as unknown as readonly unknown[], current.retaliVariables,
+      editor.itemId, draft as unknown as readonly unknown[],
+      getRetailAuditPersistedVariables(current.retaliVariables, this.editorFormulaProjection()),
       validateRetailAuditChildTree(draft),
     );
     this.cancelEditor();
