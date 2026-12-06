@@ -5,7 +5,8 @@ import type { AnswerValue } from '../../runtime/state/answer-state.types';
 import {
   buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditPersistedVariables, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildEditorSupported,
   isRetailAuditChildInputType, isRetailAuditChildPriority, isRetailAuditChildSkuCount, isRetailAuditChildLocation,
-  getRetailAuditSkuCountRows, updateRetailAuditSkuCountRows, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
+  getRetailAuditSkuCountRows, getRetailAuditDynamicSkuRows, isRetailAuditChildDynamicSkuCount,
+  updateRetailAuditSkuCountRows, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
 } from './retail-audit-child-state';
 function question(uniqueId: string, parentUniqueId: string | null, questionType: FormQuestionTypesEnum): QuestionModel {
   return {
@@ -337,6 +338,57 @@ describe('RetailAudit isolated child-answer state', () => {
     } as unknown as QuestionModel;
     const tree = buildRetailAuditChildTree(root, [sku]);
     expect(getRetailAuditSkuCountRows(tree[0])[0].total).toBe(0);
+    expect(validateRetailAuditChildTree(tree)).toBeUndefined();
+  });
+
+  it('restores Dynamic SkuCount child rows and validates required totals', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const dynamicSku = {
+      ...question('dynamic-sku', 'retail', FormQuestionTypesEnum.SkuCount_Dynamic),
+      dynamicDataUniqueId: 'catalog',
+      settings: { skuAdvanceButtons: true },
+    } as unknown as QuestionModel;
+    const tree = buildRetailAuditChildTree(root, [dynamicSku], [{
+      questionId: 'dynamic-sku-form',
+      answer: [{
+        identificationCode: 101,
+        answerTitle: 'SKU 101',
+        quantity: 3,
+        total: 8,
+        history: [2, 6],
+      }],
+    }]);
+    expect(isRetailAuditChildDynamicSkuCount(tree[0])).toBe(true);
+    expect(isRetailAuditChildEditorSupported(tree[0])).toBe(true);
+    expect(tree[0].dynamicDataUniqueId).toBe('catalog');
+    expect(getRetailAuditDynamicSkuRows(tree[0])[0]).toMatchObject({
+      identificationCode: 101,
+      quantity: 3,
+      total: 8,
+      history: [2, 6],
+      dynamicDataUniqueId: 'catalog',
+    });
+    expect(validateRetailAuditChildTree(tree)).toBe(true);
+
+    const missingTotal = updateRetailAuditChildAnswer(tree, 'dynamic-sku-form', [{
+      identificationCode: 101,
+      answerTitle: 'SKU 101',
+      quantity: 1,
+      total: null,
+      history: [],
+    }]);
+    expect(validateRetailAuditChildTree(missingTotal)).toBe(false);
+  });
+
+  it('allows untouched optional Dynamic SkuCount child answers', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const dynamicSku = {
+      ...question('optional-dynamic-sku', 'retail', FormQuestionTypesEnum.SkuCount_Dynamic),
+      isRequired: false,
+      dynamicDataUniqueId: 'catalog',
+    } as unknown as QuestionModel;
+    const tree = buildRetailAuditChildTree(root, [dynamicSku]);
+    expect(getRetailAuditDynamicSkuRows(tree[0])).toEqual([]);
     expect(validateRetailAuditChildTree(tree)).toBeUndefined();
   });
 
