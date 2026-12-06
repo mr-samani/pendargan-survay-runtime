@@ -161,3 +161,11 @@
 .retail-location-current {
   margin-block-start: .55rem;
 }
+
+.dynamic-answer-child { display: grid; gap: 7px; min-width: 0; }
+.dynamic-answer-suggestions { display: grid; gap: 4px; max-height: 13rem; overflow: auto; padding: 4px; border: 1px solid var(--input-border, #cbd5e1); border-radius: 8px; }
+.dynamic-answer-suggestions button { padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: inherit; text-align: start; cursor: pointer; }
+.dynamic-answer-suggestions button:hover:not(:disabled) { background: var(--hover-background, #f1f5f9); }
+.dynamic-answer-suggestions button:disabled { opacity: .55; cursor: not-allowed; }
+.dynamic-answer-selected { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--primary-color, #0078d4); border-radius: 8px; }
+.dynamic-answer-selected button { min-width: 2rem; }
