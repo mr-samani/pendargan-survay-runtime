@@ -227,6 +227,9 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   matrixColumns(node: RetailAuditChildNode): readonly RetailAuditChildNode['options'][number][] {
     return this.matrixRows(node)[0]?.options.filter(option => option.visible) ?? [];
   }
+  matrixCellOption(node: RetailAuditChildNode, optionId: string): RetailAuditChildNode['options'][number] | undefined {
+    return node.options.find(option => option.id === optionId);
+  }
   matrixDynamicLayout(node: RetailAuditChildNode) {
     return buildMatrixDynamicLayout(node.questionChilds.map(child => ({
       uniqueId: child.sourceId,
