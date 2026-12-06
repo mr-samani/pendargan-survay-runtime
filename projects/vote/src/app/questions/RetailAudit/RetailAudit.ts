@@ -441,6 +441,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
 
   isDynamicSkuCount(node: RetailAuditChildNode): boolean { return isRetailAuditChildDynamicSkuCount(node); }
 
+  isDynamicAnswer(node: RetailAuditChildNode): boolean { return isRetailAuditChildDynamicAnswer(node); }
   isChart(node: RetailAuditChildNode): boolean { return isRetailAuditChildChart(node); }
   chartRows(questionId: string): readonly SurveyChartRow[] {
     return this.chartRowsByQuestion()[questionId] ?? [];
