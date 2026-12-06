@@ -93,3 +93,9 @@
 .sku-count-child { display: grid; gap: 8px; }
 .sku-count-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(6rem, 10rem); align-items: center; gap: 12px; }
 @media (max-width: 420px) { .sku-count-row { grid-template-columns: 1fr; } }
+
+.sku-count-advanced { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sku-count-advanced input { max-width: 5.5rem; text-align: center; }
+.sku-count-advanced button { min-width: 2.25rem; min-height: 2.25rem; font-size: 1.1rem; }
+.sku-count-advanced output { min-width: 3ch; text-align: center; font-weight: 650; font-variant-numeric: tabular-nums; }
+.sku-count-history { flex-basis: 100%; color: var(--muted-color, #64748b); font-size: .75rem; overflow-wrap: anywhere; }
