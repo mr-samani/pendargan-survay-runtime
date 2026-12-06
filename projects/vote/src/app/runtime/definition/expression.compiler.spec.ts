@@ -135,6 +135,16 @@ describe('compileSurveyExpressions', () => {
     );
   });
 
+  it('matches archived loose equality semantics for mixed numeric and string operands', () => {
+    TestBed.configureTestingModule({ providers: [FormulaEngineService] });
+    const engine = TestBed.inject(FormulaEngineService);
+
+    // The archived ExpEvaluator overrides mathjs equal/unequal with JavaScript
+    // loose equality so values such as a numeric answer and a string literal compare.
+    expect(engine.eval('1 == "1"')).toBe(true);
+    expect(engine.eval('1 != "1"')).toBe(false);
+  });
+
   it('reports invalid active expressions as errors and inactive ones as warnings', () => {
     const registerFormula = vi.fn((id: string, expression: string) => ({
       id,
