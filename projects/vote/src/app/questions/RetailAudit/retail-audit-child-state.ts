@@ -18,6 +18,7 @@ export interface RetailAuditChildNode {
   readonly sourceId?: string;
   readonly parentUniqueId?: string | null;
   readonly title: string;
+  readonly description?: string;
   readonly questionType?: FormQuestionTypesEnum;
   readonly matrixParts?: number | null;
   readonly dynamicDataUniqueId?: string | null;
@@ -108,6 +109,7 @@ export function buildRetailAuditChildTree(
       sourceId: question.uniqueId ?? undefined,
       parentUniqueId: question.parentUniqueId,
       title: projectedText(formulaProjection?.questionTitles, question.uniqueIdPerForm, question.uniqueId) ?? question.effectiveTitle?.() ?? question.title ?? '',
+      description: question.description ?? '',
       questionType: question.questionType,
       matrixParts: question.matrixParts,
       dynamicDataUniqueId: question.dynamicDataUniqueId,
