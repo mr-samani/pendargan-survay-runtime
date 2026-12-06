@@ -101,6 +101,54 @@
                 </label>
               }
             </div>
+          } @else if (isDynamicSkuCount(row.node)) {
+            @let skuState = dynamicSkuSnapshot(row.node.questionId);
+            <div class="dynamic-sku-child">
+              <input type="search"
+                [value]="dynamicSkuSearchValue(row.node.questionId)"
+                [disabled]="disabled()"
+                [placeholder]="'Select' | translate"
+                (input)="searchDynamicSku(row.node, $any($event.target).value)" />
+              @if (skuState?.loading) { <small role="status">{{ 'Loading' | translate }}</small> }
+              @if (skuState?.options?.length) {
+                <div class="dynamic-sku-suggestions">
+                  @for (option of skuState!.options; track option.identificationCode) {
+                    <button type="button" [disabled]="disabled() || skuState!.selectedSkus.some(sku => String(sku.identificationCode) === String(option.identificationCode))"
+                      (click)="addDynamicSku(row.node, option)">
+                      {{ option.answerTitle }} <span aria-hidden="true">+</span>
+                    </button>
+                  }
+                </div>
+              }
+              <div class="dynamic-sku-selected">
+                @for (sku of skuState?.selectedSkus ?? []; track sku.identificationCode) {
+                  <div class="dynamic-sku-row">
+                    <strong>{{ sku.answerTitle }}</strong>
+                    @if (row.node.settings['skuAdvanceButtons'] === true) {
+                      <input type="number" min="1" step="1" inputmode="numeric"
+                        [value]="sku.quantity ?? 1" [disabled]="disabled()"
+                        [attr.aria-label]="'Quantity' | translate"
+                        (change)="setDynamicSkuQuantity(row.node, sku.identificationCode, $any($event.target).value)" />
+                      <button type="button" [disabled]="disabled() || (sku.total ?? 0) <= 0"
+                        (click)="adjustDynamicSku(row.node, sku.identificationCode, -1)">−</button>
+                      <button type="button" [disabled]="disabled()"
+                        (click)="adjustDynamicSku(row.node, sku.identificationCode, 1)">+</button>
+                      <output>{{ sku.total ?? 0 }}</output>
+                      @if (sku.history?.length) { <small>{{ sku.history.join(' · ') }}</small> }
+                    } @else {
+                      <input type="number" min="0" step="any" inputmode="decimal"
+                        [value]="sku.total ?? ''" [disabled]="disabled()"
+                        (change)="setDynamicSkuTotal(row.node, sku.identificationCode, $any($event.target).value)" />
+                    }
+                    <button type="button" class="remove" [disabled]="disabled()"
+                      (click)="removeDynamicSku(row.node, sku.identificationCode)"
+                      [attr.aria-label]="'Remove' | translate">×</button>
+                  </div>
+                }
+              </div>
+              <strong class="dynamic-sku-total">{{ 'Total' | translate }}: {{ skuState?.selectedTotal ?? 0 | number }}</strong>
+              @if (skuState?.error) { <small class="error" role="alert">{{ 'DataCouldNotBeLoaded' | translate }}</small> }
+            </div>
           } @else if (isPriority(row.node)) {
             <div class="child-options priority-options">
               @for (option of row.node.options; track option.id) {
