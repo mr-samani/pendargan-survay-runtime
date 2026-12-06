@@ -238,7 +238,12 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
       child.isActive && child.isVisible && !child.dontShow && !child.endForm);
   }
   matrixColumns(node: RetailAuditChildNode): readonly RetailAuditChildNode['options'][number][] {
-    return node.questionChilds[0]?.options.filter(option => option.visible) ?? [];
+    return node.questionChilds[0]?.options ?? [];
+  }
+  matrixColumnVisible(node: RetailAuditChildNode, columnIndex: number): boolean {
+    return node.questionChilds.some(child =>
+      child.isActive && child.isVisible && !child.dontShow && !child.endForm &&
+      child.options[columnIndex]?.visible === true);
   }
   matrixRowOptions(node: RetailAuditChildNode): readonly RetailAuditChildNode['options'][number][] {
     return node.options.filter(option => option.visible);
@@ -259,8 +264,8 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   matrixGroupTitle(group: readonly RetailAuditChildNode[]): string {
     return group.map(node => node.title).filter(Boolean).join(' / ');
   }
-  matrixCellOption(node: RetailAuditChildNode, optionId: string): RetailAuditChildNode['options'][number] | undefined {
-    return node.options.find(option => option.id === optionId);
+  matrixCellOption(node: RetailAuditChildNode, columnIndex: number): RetailAuditChildNode['options'][number] | undefined {
+    return node.options[columnIndex];
   }
   matrixDynamicVisibleLayout(node: RetailAuditChildNode) {
     return projectVisibleMatrixDynamicLayout(this.matrixDynamicLayout(node), child =>
