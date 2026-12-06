@@ -206,11 +206,12 @@ export class SurveyFileUploadCoordinator {
   uploadVoice(
     recording: RecordedAudioFile,
     voiceToken?: FileUploadToken | null,
+    answerInstanceId = 'root',
   ): FileUploadState {
     this.assertActive();
     const file = createLegacyVoiceUploadFile(recording.blob, this.context.pollUniqueId);
     const state = this.runtime.add(file, this.context, voiceToken);
-    this.addUploadEntry(state.uploadId, { questionId: '__voice__', answerInstanceId: 'root', tokenIndex: 0 });
+    this.addUploadEntry(state.uploadId, { questionId: '__voice__', answerInstanceId, tokenIndex: 0 });
     if (!this.runtime.start(state.uploadId)) {
       this.removeUploadEntry(state.uploadId);
       this.runtime.remove(state.uploadId);
@@ -219,8 +220,8 @@ export class SurveyFileUploadCoordinator {
     return this.runtime.getState(state.uploadId) ?? state;
   }
 
-  getVoiceStates(): readonly FileUploadState[] {
-    return this.getQuestionStates('__voice__');
+  getVoiceStates(answerInstanceId = 'root'): readonly FileUploadState[] {
+    return this.getQuestionStates('__voice__', answerInstanceId);
   }
 
   /**
@@ -228,12 +229,12 @@ export class SurveyFileUploadCoordinator {
    * survey session. This keeps the legacy single-file voice metadata contract
    * valid after a temporary save resumes recording.
    */
-  retainLatestVoiceUpload(uploadId: string): readonly string[] {
+  retainLatestVoiceUpload(uploadId: string, answerInstanceId = 'root'): readonly string[] {
     this.assertActive();
     const current = this.runtime.getState(uploadId);
     if (!current || current.status !== 'succeeded' || !current.result) return Object.freeze([]);
     const removed: string[] = [];
-    for (const previous of this.getVoiceStates()) {
+    for (const previous of this.getVoiceStates(answerInstanceId)) {
       if (previous.uploadId === uploadId || previous.status !== 'succeeded') continue;
       this.removeUploadEntry(previous.uploadId);
       if (this.runtime.remove(previous.uploadId)) removed.push(previous.uploadId);
@@ -265,9 +266,9 @@ export class SurveyFileUploadCoordinator {
   }
 
   /** Maps the single successful voice upload to the legacy voter-detail metadata. */
-  getVoiceSubmissionReference(): VoiceFileSubmissionReference {
+  getVoiceSubmissionReference(answerInstanceId = 'root'): VoiceFileSubmissionReference {
     this.assertActive();
-    const completed = this.getVoiceStates().filter((state) => state.status === 'succeeded');
+    const completed = this.getVoiceStates(answerInstanceId).filter((state) => state.status === 'succeeded');
     if (completed.length !== 1 || !completed[0].result) {
       throw new Error('Exactly one completed voice upload is required.');
     }
