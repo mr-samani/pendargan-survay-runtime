@@ -322,16 +322,13 @@ function isNodeValid(node: RetailAuditChildNode): boolean {
     const seenOptionIds = new Set<string>();
     for (const row of rows) {
       const optionId = row['questionOptionUniqueId'];
-      if (typeof optionId !== 'string' || !allowedOptionIds.has(optionId) ||
+      if (typeof optionId !== 'string' || !optionId ||
+          (allowedOptionIds.size > 0 && !allowedOptionIds.has(optionId)) ||
           seenOptionIds.has(optionId)) return false;
       seenOptionIds.add(optionId);
 
       const value = row['total'];
-      if (value === null || value === undefined || value === '') {
-        // The archived control permits blank totals when the question is optional.
-        if (node.isRequired) return false;
-        continue;
-      }
+      if (value === null || value === undefined || value === '') return false;
       const numeric = Number(value);
       if (!Number.isFinite(numeric) || numeric < 0) return false;
     }
