@@ -299,14 +299,33 @@ function isNodeValid(node: RetailAuditChildNode): boolean {
   }
   if (node.questionType === FormQuestionTypesEnum.SkuCount) {
     if (isEmpty(node.answer)) return !node.isRequired;
-    if (!Array.isArray(node.answer) || node.answer.length === 0) return false;
+    if (!Array.isArray(node.answer)) return false;
+
     const rows = node.answer.filter(isRecord);
-    return rows.length === node.answer.length && rows.every((row) => {
+    if (rows.length !== node.answer.length) return false;
+
+    // Static SkuCount rows are definition-backed. Reject stale/forged option IDs
+    // and duplicate rows rather than accepting an answer the editor cannot render.
+    const allowedOptionIds = new Set(node.options.flatMap(option =>
+      [option.id, option.sourceId].filter((id): id is string => !!id),
+    ));
+    const seenOptionIds = new Set<string>();
+    for (const row of rows) {
+      const optionId = row['questionOptionUniqueId'];
+      if (typeof optionId !== 'string' || !allowedOptionIds.has(optionId) ||
+          seenOptionIds.has(optionId)) return false;
+      seenOptionIds.add(optionId);
+
       const value = row['total'];
-      if (value === null || value === undefined || value === '') return false;
+      if (value === null || value === undefined || value === '') {
+        // The archived control permits blank totals when the question is optional.
+        if (node.isRequired) return false;
+        continue;
+      }
       const numeric = Number(value);
-      return Number.isFinite(numeric) && numeric >= 0;
-    });
+      if (!Number.isFinite(numeric) || numeric < 0) return false;
+    }
+    return !node.isRequired || rows.length > 0;
   }
   if (isRetailAuditChildChoice(node)) {
     const selectedAreUnique = new Set(node.selectedOptionIds).size === node.selectedOptionIds.length;
