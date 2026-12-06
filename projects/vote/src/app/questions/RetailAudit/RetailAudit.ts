@@ -1,4 +1,5 @@
 import { Component, Injector, OnDestroy, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { AppConsts } from '../../../core/models/app-consts';
 import type { Subscription } from 'rxjs';
 import { FormQuestionTypesEnum } from '@service-proxies/models';
 import { QuestionBase } from '../shared/question.base';
@@ -53,6 +54,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   private readonly chartControllers = new Map<string, DynamicDataRendererController>();
   private readonly chartSubscriptions = new Map<string, Subscription>();
   private readonly chartFilters = new Map<string, string>();
+  private readonly locationRequestTokens = new Map<string, symbol>();
 
   readonly snapshot = signal<DynamicDataRendererSnapshot | null>(null);
   readonly searchText = signal('');
@@ -326,10 +328,14 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
       this.locationErrors.update(values => ({ ...values, [questionId]: 'Geolocation is not available in this browser.' }));
       return;
     }
+    const requestToken = Symbol(questionId);
+    this.locationRequestTokens.set(questionId, requestToken);
     this.locationBusyIds.update(values => new Set(values).add(questionId));
     this.locationErrors.update(values => ({ ...values, [questionId]: null }));
     navigator.geolocation.getCurrentPosition(
       position => {
+        if (this.locationRequestTokens.get(questionId) !== requestToken) return;
+        this.locationRequestTokens.delete(questionId);
         const current = this.locationDrafts()[questionId] ?? { latitude: Number.NaN, longitude: Number.NaN, zoom: 18 };
         const next = Object.freeze({
           latitude: position.coords.latitude,
@@ -345,6 +351,8 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
         });
       },
       error => {
+        if (this.locationRequestTokens.get(questionId) !== requestToken) return;
+        this.locationRequestTokens.delete(questionId);
         this.locationBusyIds.update(values => {
           const nextIds = new Set(values);
           nextIds.delete(questionId);
@@ -357,7 +365,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
             : 'Your location could not be determined.';
         this.locationErrors.update(values => ({ ...values, [questionId]: message }));
       },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+      { enableHighAccuracy: AppConsts.enableHighAccuracyGPS === true, timeout: 15000, maximumAge: 60000 },
     );
   }
   private initializeLocationDrafts(nodes: readonly RetailAuditChildNode[]): void {
@@ -371,6 +379,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     this.locationDrafts.set(values);
     this.locationErrors.set({});
     this.locationBusyIds.set(new Set());
+    this.locationRequestTokens.clear();
   }
   private publishLocationDraft(questionId: string, value: SurveyLocationCoordinates): void {
     this.updateDraft(questionId, serializeSurveyLocationAnswer(value), []);
