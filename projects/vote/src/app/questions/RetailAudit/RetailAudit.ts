@@ -4,6 +4,7 @@ import type { Subscription } from 'rxjs';
 import { FormQuestionTypesEnum } from '@service-proxies/models';
 import { QuestionBase } from '../shared/question.base';
 import { QuestionSharedModule } from '../shared/shared.module';
+import { RetailAuditCaptchaChild } from './retail-audit-captcha-child';
 import type { QuestionModel } from '../models/question';
 import type { AnswerValue } from '../../runtime/state/answer-state.types';
 import { DynamicDataHttpLoader, type DynamicDataOption } from '../../runtime/data/dynamic-data-http-loader';
@@ -33,7 +34,7 @@ type RetailAuditQuestionModel = QuestionModel & {
 
 @Component({
   selector: 'question-retail-audit',
-  imports: [QuestionSharedModule],
+  imports: [QuestionSharedModule, RetailAuditCaptchaChild],
   templateUrl: './RetailAudit.html',
   styleUrl: './RetailAudit.scss',
 })
@@ -444,6 +445,11 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   isDynamicAnswer(node: RetailAuditChildNode): boolean { return isRetailAuditChildDynamicAnswer(node); }
   isHtmlFrame(node: RetailAuditChildNode): boolean { return isRetailAuditChildHtmlFrame(node); }
   isRecordsOtherForms(node: RetailAuditChildNode): boolean { return isRetailAuditChildRecordsOtherForms(node); }
+  isCaptcha(node: RetailAuditChildNode): boolean { return isRetailAuditChildCaptcha(node); }
+  onCaptchaValidated(node: RetailAuditChildNode, answer: Readonly<Record<string, string>> | null): void {
+    if (this.disabled()) return;
+    this.updateDraft(node.questionId, answer, []);
+  }
   selectRecordsOtherForms(node: RetailAuditChildNode, optionId: string): void {
     if (this.disabled()) return;
     const option = node.options.find(item => item.id === optionId && item.visible);
