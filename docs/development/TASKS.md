@@ -160,3 +160,10 @@ For implementation details and latest evidence, see ../ai/CURRENT-STATUS.md and 
 - Next: validate the ExpParser PR CI, merge/release through the library's normal owner-controlled process, update the consumer dependency/lockfile, then add a survey-runtime integration fixture that proves the corrected behavior on the installed package. The separate JavaScript-vs-MathJS `expressionCaseSensitive` execution-mode parity remains unresolved.
 
 - Consumer regression CI after the documentation update also passed: [run 47619548511](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/47619548511), 87 test files, 594 passed and 1 skipped. This verifies the existing consumer dependency (`ngx-exp-parser@1.0.2`) only; it does not execute the unpublished upstream fix.
+
+
+## Default legacy evaluator mode and remaining JS-semantic gaps — 2026-12-06
+
+- Both archived `PREVIUOS_SOURCE/assets/appconfig.json` and `appconfig.production.json` set `expressionCaseSensitive: false`. Therefore the archived default/production path is JavaScript `new Function` with the five custom functions plus `Math` and `Date`; the MathJS branch is an alternate configuration, not the default in those checked-in configs.
+- The upstream loose-equality patch addresses one mismatch only. Further source comparison shows the current parser still differs from default JavaScript in several areas: logical `&&` / `||` currently normalize to booleans rather than returning the selected operand; relational comparisons do not perform JavaScript coercion for mixed types; member-function calls such as `Math.round(...)` are not supported by the current parser grammar. These require an explicit, safe compatibility design and captured real expressions before changing evaluator defaults.
+- Latest consumer CI after the upstream status update: [run 47619700571](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/47619700571) passed production build, bundle attribution, 87 test files, 594 passed, 1 skipped and opt-in runtime benchmarks. This still tests pinned npm `ngx-exp-parser@1.0.2`, not the pending upstream PR.

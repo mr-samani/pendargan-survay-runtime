@@ -612,3 +612,10 @@ The host now exposes final and temporary submission actions; the temporary-save 
 - After the upstream PR is validated and released, update the survey runtime dependency and lockfile and add a consumer-level integration test. This fixes one proven operator mismatch only; separate `expressionCaseSensitive` JavaScript/MathJS mode parity and the full captured formula corpus remain open.
 
 - Consumer documentation CI [47619548511](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/47619548511) passed: production build, bundle attribution, 87 test files, 594 passed, 1 skipped and runtime benchmarks. This remains a verification of the pinned 1.0.2 dependency, not the proposed upstream code.
+
+
+## Default legacy expression mode confirmed — 2026-12-06
+
+- The archived checked-in `appconfig.json` and `appconfig.production.json` both set `expressionCaseSensitive: false`. Thus the default path in these configs is JavaScript `new Function` with the custom formula functions, `Math` and `Date`; MathJS is an alternate mode.
+- The proposed upstream `==` / `!=` patch is one compatibility correction only. The current parser still returns booleans for `&&` / `||` instead of JavaScript operand values, lacks mixed-type JavaScript relational coercion, and does not parse member-function calls such as `Math.round(...)`. Do not claim JS mode parity until these are resolved against a captured formula corpus.
+- Latest consumer CI [47619700571](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/47619700571) passed: 87 test files, 594 passed, 1 skipped, production build, bundle attribution and runtime benchmarks. It still runs with the pinned npm `ngx-exp-parser@1.0.2`.
