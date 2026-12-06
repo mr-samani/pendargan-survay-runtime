@@ -99,3 +99,17 @@
 .sku-count-advanced button { min-width: 2.25rem; min-height: 2.25rem; font-size: 1.1rem; }
 .sku-count-advanced output { min-width: 3ch; text-align: center; font-weight: 650; font-variant-numeric: tabular-nums; }
 .sku-count-history { flex-basis: 100%; color: var(--muted-color, #64748b); font-size: .75rem; overflow-wrap: anywhere; }
+
+
+.dynamic-sku-child { display:grid; gap:8px; min-width:0; }
+.dynamic-sku-child > input { max-width:100%; }
+.dynamic-sku-suggestions,.dynamic-sku-selected { display:grid; gap:6px; min-width:0; }
+.dynamic-sku-suggestions { max-height:180px; overflow:auto; padding:5px; border:1px solid var(--input-border,#cbd5e1); border-radius:8px; }
+.dynamic-sku-suggestions button { display:flex; justify-content:space-between; gap:10px; padding:7px 9px; border:0; border-radius:6px; background:transparent; color:inherit; text-align:start; cursor:pointer; }
+.dynamic-sku-suggestions button:hover:not(:disabled) { background:var(--hover-background,#f1f5f9); }
+.dynamic-sku-row { display:flex; align-items:center; flex-wrap:wrap; gap:7px; padding:8px; border:1px solid var(--input-border,#cbd5e1); border-radius:8px; }
+.dynamic-sku-row > strong { flex:1 1 10rem; min-width:0; }
+.dynamic-sku-row input { max-width:6rem; text-align:end; }
+.dynamic-sku-row output { min-width:3ch; font-variant-numeric:tabular-nums; text-align:center; }
+.dynamic-sku-row small { flex-basis:100%; color:var(--muted-color,#64748b); }
+.dynamic-sku-total { justify-self:end; font-variant-numeric:tabular-nums; }
