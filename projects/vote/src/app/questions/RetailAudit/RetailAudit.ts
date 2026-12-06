@@ -247,6 +247,9 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   dynamicSkuSearchValue(questionId: string): string {
     return this.dynamicSkuSearchValues()[questionId] ?? '';
   }
+  isDynamicSkuSelected(snapshot: DynamicDataRendererSnapshot, id: string | number): boolean {
+    return snapshot.selectedSkus.some(sku => String(sku.identificationCode) === String(id));
+  }
   searchDynamicSku(node: RetailAuditChildNode, value: string): void {
     if (this.disabled()) return;
     this.dynamicSkuSearchValues.update(current => ({ ...current, [node.questionId]: value }));
