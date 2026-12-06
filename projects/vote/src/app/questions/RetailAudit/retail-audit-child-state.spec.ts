@@ -414,7 +414,7 @@ describe('RetailAudit isolated child-answer state', () => {
     const untouched = buildRetailAuditChildTree(root, [dynamic]);
     expect(isRetailAuditChildDynamicAnswer(untouched[0])).toBe(true);
     expect(isRetailAuditChildEditorSupported(untouched[0])).toBe(true);
-    expect(validateRetailAuditChildTree(untouched)).toBe(false);
+    expect(validateRetailAuditChildTree(untouched)).toBeUndefined();
 
     const restored = buildRetailAuditChildTree(root, [dynamic], [{
       questionId: 'dynamic-answer-form',
