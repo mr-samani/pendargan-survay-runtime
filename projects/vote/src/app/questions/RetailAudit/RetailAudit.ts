@@ -220,6 +220,33 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     const total = raw.trim() === '' ? null : Number.isFinite(Number(raw)) ? Number(raw) : null;
     this.updateDraft(questionId, updateRetailAuditSkuCountRows(node, optionId, total) as unknown as AnswerValue, []);
   }
+  updateSkuCountQuantity(questionId: string, optionId: string, raw: string): void {
+    const node = this.editorRows().find(row => row.node.questionId === questionId)?.node;
+    if (!node) return;
+    const quantity = Number(raw);
+    if (!Number.isFinite(quantity) || quantity <= 0) return;
+    const rows = this.skuCountRows(node).map(row => row.questionOptionUniqueId === optionId
+      ? { ...row, quantity }
+      : row);
+    this.updateDraft(questionId, rows as unknown as AnswerValue, []);
+  }
+  adjustSkuCountTotal(questionId: string, optionId: string, direction: -1 | 1): void {
+    const node = this.editorRows().find(row => row.node.questionId === questionId)?.node;
+    if (!node) return;
+    const rows = this.skuCountRows(node).map(row => {
+      if (row.questionOptionUniqueId !== optionId) return row;
+      const quantity = Number.isFinite(row.quantity) && row.quantity > 0 ? row.quantity : 1;
+      const current = Number.isFinite(Number(row.total)) ? Number(row.total) : 0;
+      const total = Math.max(0, current + direction * quantity);
+      return {
+        ...row,
+        total,
+        quantity: 1,
+        history: [...row.history, direction * quantity],
+      };
+    });
+    this.updateDraft(questionId, rows as unknown as AnswerValue, []);
+  }
   isRetailAuditEditorSupported(node: RetailAuditChildNode): boolean { return isRetailAuditChildEditorSupported(node); }
   inputType(node: RetailAuditChildNode): string { return isRetailAuditChildInputType(node); }
   isPointSlider(node: RetailAuditChildNode): boolean {
