@@ -78,42 +78,58 @@
                     <thead>
                       <tr>
                         <th scope="col"></th>
-                        <th scope="col" [attr.colspan]="matrixRowOptions(groups[0][0]).length">{{ groups[0][0].description }}</th>
-                        <th scope="col" [attr.colspan]="matrixRowOptions(groups[0][1]).length">{{ groups[0][1].description }}</th>
+                        <th scope="col" [attr.colspan]="matrixGroupColumnCount(row.node, 0)">{{ groups[0][0].description }}</th>
+                        <th scope="col" [attr.colspan]="matrixGroupColumnCount(row.node, 1)">{{ groups[0][1].description }}</th>
                       </tr>
                       <tr>
                         <th scope="col"></th>
-                        @for (option of matrixRowOptions(groups[0][0]); track option.id) { <th scope="col">{{ option.title }}</th> }
-                        @for (option of matrixRowOptions(groups[0][1]); track option.id) { <th scope="col">{{ option.title }}</th> }
+                        @for (option of matrixGroupColumns(row.node, 0); track $index; let columnIndex = $index) {
+                          @if (matrixGroupColumnVisible(row.node, 0, columnIndex)) { <th scope="col">{{ option.title }}</th> }
+                        }
+                        @for (option of matrixGroupColumns(row.node, 1); track $index; let columnIndex = $index) {
+                          @if (matrixGroupColumnVisible(row.node, 1, columnIndex)) { <th scope="col">{{ option.title }}</th> }
+                        }
                       </tr>
                     </thead>
                     <tbody>
                       @for (group of groups; track group[0].questionId) {
                         <tr>
                           <th scope="row">{{ matrixGroupTitle(group) }}</th>
-                          @for (option of matrixRowOptions(group[0]); track option.id) {
-                            <td>
-                              @if (group[0].questionType === formQuestionTypes.Matrix_Radio) {
-                                <input type="radio" [name]="'retail-matrix-' + group[0].questionId"
-                                  [checked]="isOptionSelected(group[0], option.id)" [disabled]="disabled()"
-                                  (change)="updateSingleChoice(group[0].questionId, option.id)" />
-                              } @else {
-                                <input type="checkbox" [checked]="isOptionSelected(group[0], option.id)" [disabled]="disabled()"
-                                  (change)="toggleMultiChoice(group[0].questionId, option.id, $any($event.target).checked)" />
-                              }
-                            </td>
+                          @for (column of matrixGroupColumns(row.node, 0); track $index; let columnIndex = $index) {
+                            @if (matrixGroupColumnVisible(row.node, 0, columnIndex)) {
+                              <td>
+                                @if (matrixCellOption(group[0], columnIndex); as option) {
+                                  @if (option.visible) {
+                                    @if (group[0].questionType === formQuestionTypes.Matrix_Radio) {
+                                      <input type="radio" [name]="'retail-matrix-' + group[0].questionId"
+                                        [checked]="isOptionSelected(group[0], option.id)" [disabled]="disabled()"
+                                        (change)="updateSingleChoice(group[0].questionId, option.id)" />
+                                    } @else {
+                                      <input type="checkbox" [checked]="isOptionSelected(group[0], option.id)" [disabled]="disabled()"
+                                        (change)="toggleMultiChoice(group[0].questionId, option.id, $any($event.target).checked)" />
+                                    }
+                                  }
+                                }
+                              </td>
+                            }
                           }
-                          @for (option of matrixRowOptions(group[1]); track option.id) {
-                            <td>
-                              @if (group[1].questionType === formQuestionTypes.Matrix_Radio) {
-                                <input type="radio" [name]="'retail-matrix-' + group[1].questionId"
-                                  [checked]="isOptionSelected(group[1], option.id)" [disabled]="disabled()"
-                                  (change)="updateSingleChoice(group[1].questionId, option.id)" />
-                              } @else {
-                                <input type="checkbox" [checked]="isOptionSelected(group[1], option.id)" [disabled]="disabled()"
-                                  (change)="toggleMultiChoice(group[1].questionId, option.id, $any($event.target).checked)" />
-                              }
-                            </td>
+                          @for (column of matrixGroupColumns(row.node, 1); track $index; let columnIndex = $index) {
+                            @if (matrixGroupColumnVisible(row.node, 1, columnIndex)) {
+                              <td>
+                                @if (matrixCellOption(group[1], columnIndex); as option) {
+                                  @if (option.visible) {
+                                    @if (group[1].questionType === formQuestionTypes.Matrix_Radio) {
+                                      <input type="radio" [name]="'retail-matrix-' + group[1].questionId"
+                                        [checked]="isOptionSelected(group[1], option.id)" [disabled]="disabled()"
+                                        (change)="updateSingleChoice(group[1].questionId, option.id)" />
+                                    } @else {
+                                      <input type="checkbox" [checked]="isOptionSelected(group[1], option.id)" [disabled]="disabled()"
+                                        (change)="toggleMultiChoice(group[1].questionId, option.id, $any($event.target).checked)" />
+                                    }
+                                  }
+                                }
+                              </td>
+                            }
                           }
                         </tr>
                       }
