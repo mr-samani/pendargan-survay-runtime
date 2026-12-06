@@ -97,6 +97,8 @@ describe('DynamicDataRendererController', () => {
     })).toBe(false); // Initial-list rows are already present in the selected SKU collection.
     expect(controller.setSkuTotal(1, 0)).toBe(true);
     expect(controller.selectedSkuTotal).toBe(0);
+    expect(controller.setSkuQuantity(1, 4)).toBe(true);
+    expect(controller.setSkuQuantity(1, 0)).toBe(false);
     expect(controller.incrementSku(1)).toBe(true);
     expect(controller.decrementSku(1)).toBe(true);
     expect(controller.removeSku(1)).toBe(true);
