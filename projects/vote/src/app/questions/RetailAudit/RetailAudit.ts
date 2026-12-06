@@ -12,11 +12,12 @@ import { createRetailAuditProductFormulaContext, type RetailAuditFormulaChildAns
 import { resolveSurveyVisibility } from '../../runtime/visibility/visibility-engine';
 import { resolveLegacyGlobalVariableText } from '../../runtime/session/legacy-global-variable-text';
 import { DynamicDataRefreshCoordinator } from '../../runtime/data/dynamic-data-refresh-coordinator';
+import { projectSurveyChartRows, readSurveyChartSettings, type SurveyChartRow } from '../Chart/chart-data';
 import {
   buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditPersistedVariables, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildChoice,
   isRetailAuditChildEditorSupported, isRetailAuditChildInputType, isRetailAuditChildLongText, isRetailAuditChildLocation,
   isRetailAuditChildSkuCount, getRetailAuditSkuCountRows, isRetailAuditChildDynamicSkuCount,
-  getRetailAuditDynamicSkuRows, updateRetailAuditSkuCountRows,
+  getRetailAuditDynamicSkuRows, isRetailAuditChildChart, updateRetailAuditSkuCountRows,
   isRetailAuditChildMultiChoice, isRetailAuditChildPriority, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
   type RetailAuditChildNode,
   type RetailAuditChildFormulaProjection,
@@ -47,6 +48,9 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   private readonly dynamicSkuSubscriptions = new Map<string, Subscription>();
   private readonly dynamicSkuFilters = new Map<string, string>();
   private readonly dynamicSkuSecondaryFilters = new Map<string, string>();
+  private readonly chartControllers = new Map<string, DynamicDataRendererController>();
+  private readonly chartSubscriptions = new Map<string, Subscription>();
+  private readonly chartFilters = new Map<string, string>();
 
   readonly snapshot = signal<DynamicDataRendererSnapshot | null>(null);
   readonly searchText = signal('');
@@ -56,6 +60,9 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   readonly editorFormulaProjection = signal<RetailAuditChildFormulaProjection | null>(null);
   readonly dynamicSkuSnapshots = signal<Readonly<Record<string, DynamicDataRendererSnapshot>>>({});
   readonly dynamicSkuSearchValues = signal<Readonly<Record<string, string>>>({});
+  readonly chartRowsByQuestion = signal<Readonly<Record<string, readonly SurveyChartRow[]>>>({});
+  readonly chartLoadingByQuestion = signal<Readonly<Record<string, boolean>>>({});
+  readonly chartErrorsByQuestion = signal<Readonly<Record<string, string | null>>>({});
   readonly editorRows = computed(() => flattenRetailAuditChildRows(this.editorDraft() ?? []));
   readonly editorCanSave = computed(() => this.editorRows().every((row) =>
     isRetailAuditChildEditorSupported(row.node)) &&
@@ -82,8 +89,16 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     }
     if (activeEditor && this.editorDraftValue) {
       for (const row of flattenRetailAuditChildRows(this.editorDraftValue)) {
-        if (!isRetailAuditChildDynamicSkuCount(row.node)) continue;
         const childQuestion = this.findChildQuestion(row.node);
+        if (isRetailAuditChildChart(row.node)) {
+          const chartFilter = childQuestion?.effectiveFieldValueFilter() ?? '';
+          if (chartFilter !== this.chartFilters.get(row.node.questionId)) {
+            this.chartFilters.set(row.node.questionId, chartFilter);
+            this.chartControllers.get(row.node.questionId)?.refreshFilter(chartFilter);
+          }
+          continue;
+        }
+        if (!isRetailAuditChildDynamicSkuCount(row.node)) continue;
         const filter = childQuestion?.effectiveFieldValueFilter() ?? '';
         if (filter !== this.dynamicSkuFilters.get(row.node.questionId)) {
           this.dynamicSkuFilters.set(row.node.questionId, filter);
@@ -143,6 +158,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     this.editorDraftValue = children;
     this.editorDraft.set(children);
     this.bindDynamicSkuChildren(children);
+    this.bindChartChildren(children);
   }
   cancelEditor(): void {
     this.disposeDynamicSkuChildren();
@@ -243,6 +259,63 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   skuCountRows(node: RetailAuditChildNode) { return getRetailAuditSkuCountRows(node); }
 
   isDynamicSkuCount(node: RetailAuditChildNode): boolean { return isRetailAuditChildDynamicSkuCount(node); }
+
+  isChart(node: RetailAuditChildNode): boolean { return isRetailAuditChildChart(node); }
+  chartRows(questionId: string): readonly SurveyChartRow[] {
+    return this.chartRowsByQuestion()[questionId] ?? [];
+  }
+  chartLoading(questionId: string): boolean {
+    return this.chartLoadingByQuestion()[questionId] === true;
+  }
+  chartError(questionId: string): string | null {
+    return this.chartErrorsByQuestion()[questionId] ?? null;
+  }
+  private bindChartChildren(nodes: readonly RetailAuditChildNode[]): void {
+    for (const row of flattenRetailAuditChildRows(nodes)) {
+      const node = row.node;
+      if (!isRetailAuditChildChart(node)) continue;
+      const question = this.findChildQuestion(node);
+      const registration = question
+        ? this.refreshCoordinator.registerQuestion(question, this.vote.formGuid ?? '')
+        : undefined;
+      if (!question || !registration || registration.mode !== 'chart') {
+        this.chartErrorsByQuestion.update(current => ({
+          ...current, [node.questionId]: 'Chart configuration is incomplete.',
+        }));
+        continue;
+      }
+      const instanceId = this.vote.activeRuntimeAnswerInstanceId();
+      const filter = question.effectiveFieldValueFilter();
+      const controller = new DynamicDataRendererController(
+        this.loader, this.refreshCoordinator,
+        { instanceId, registration, initialFieldValueFilter: filter },
+        () => undefined,
+      );
+      this.chartControllers.set(node.questionId, controller);
+      this.chartFilters.set(node.questionId, filter);
+      const subscription = controller.snapshot$.subscribe(state => {
+        this.chartRowsByQuestion.update(current => ({
+          ...current,
+          [node.questionId]: projectSurveyChartRows(
+            state.options,
+            String(question.settings?.['chartCategoryColumn'] ?? ''),
+            readSurveyChartSettings(question.settings?.['chartSetting']),
+          ),
+        }));
+        this.chartLoadingByQuestion.update(current => ({
+          ...current, [node.questionId]: state.loading,
+        }));
+        this.chartErrorsByQuestion.update(current => ({
+          ...current,
+          [node.questionId]: state.error
+            ? (state.error instanceof Error ? state.error.message : 'Chart data could not be loaded.')
+            : null,
+        }));
+      });
+      this.chartSubscriptions.set(node.questionId, subscription);
+      controller.initialize();
+    }
+  }
   dynamicSkuSnapshot(questionId: string): DynamicDataRendererSnapshot | undefined {
     return this.dynamicSkuSnapshots()[questionId];
   }
@@ -325,6 +398,13 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     this.dynamicSkuSecondaryFilters.clear();
     this.dynamicSkuSnapshots.set({});
     this.dynamicSkuSearchValues.set({});
+    for (const subscription of this.chartSubscriptions.values()) subscription.unsubscribe();
+    this.chartSubscriptions.clear();
+    this.chartControllers.clear();
+    this.chartFilters.clear();
+    this.chartRowsByQuestion.set({});
+    this.chartLoadingByQuestion.set({});
+    this.chartErrorsByQuestion.set({});
   }
   updateSkuCountTotal(questionId: string, optionId: string, raw: string): void {
     const node = this.editorRows().find((row) => row.node.questionId === questionId)?.node;
