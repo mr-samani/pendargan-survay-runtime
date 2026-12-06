@@ -89,7 +89,7 @@
                       (click)="adjustSkuCountTotal(row.node.questionId, sku.questionOptionUniqueId, 1)"
                       [attr.aria-label]="'Increase' | translate">+</button>
                     <output>{{ sku.total ?? 0 }}</output>
-                    @if (sku.history.length) {
+                    @if (sku.history?.length) {
                       <small class="sku-count-history">{{ sku.history.join(' · ') }}</small>
                     }
                   </div>
