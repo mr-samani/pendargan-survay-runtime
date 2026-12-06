@@ -83,7 +83,7 @@
                       <th scope="row">{{ matrixRow.title }}</th>
                       @for (column of matrixColumns(row.node); track column.id) {
                         <td>
-                          @if (matrixRow.options.find(option => option.id === column.id); as cellOption) {
+                          @if (matrixCellOption(matrixRow, column.id); as cellOption) {
                             @if (matrixRow.questionType === formQuestionTypes.Matrix_Radio) {
                               <input type="radio" [name]="'retail-matrix-' + matrixRow.questionId"
                                 [checked]="isOptionSelected(matrixRow, cellOption.id)"
