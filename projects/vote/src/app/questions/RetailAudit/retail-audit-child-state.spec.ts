@@ -6,7 +6,7 @@ import {
   buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditPersistedVariables, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildEditorSupported,
   isRetailAuditChildInputType, isRetailAuditChildPriority, isRetailAuditChildSkuCount, isRetailAuditChildLocation,
   getRetailAuditSkuCountRows, getRetailAuditDynamicSkuRows, isRetailAuditChildDynamicSkuCount,
-  isRetailAuditChildChart, isRetailAuditChildDynamicAnswer,
+  isRetailAuditChildChart, isRetailAuditChildDynamicAnswer, isRetailAuditChildHtmlFrame,
   updateRetailAuditSkuCountRows, updateRetailAuditChildAnswer, validateRetailAuditChildTree, isRetailAuditChildTreeStructurallyValid,
 } from './retail-audit-child-state';
 function question(uniqueId: string, parentUniqueId: string | null, questionType: FormQuestionTypesEnum): QuestionModel {
@@ -363,6 +363,19 @@ describe('RetailAudit isolated child-answer state', () => {
     ]);
     const answered = updateRetailAuditChildAnswer(withOtherAnswer, 'required-text-form', 'done');
     expect(validateRetailAuditChildTree(answered)).toBe(true);
+  });
+
+  it('renders HtmlFrame children as sanitized read-only content without requiring an answer', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const frame = {
+      ...question('html-frame', 'retail', FormQuestionTypesEnum.HtmlFrame),
+      title: '<p>Product instructions</p><script>alert(1)</script>',
+      isRequired: true,
+    } as unknown as QuestionModel;
+    const tree = buildRetailAuditChildTree(root, [frame]);
+    expect(isRetailAuditChildHtmlFrame(tree[0])).toBe(true);
+    expect(isRetailAuditChildEditorSupported(tree[0])).toBe(true);
+    expect(validateRetailAuditChildTree(tree)).toBeUndefined();
   });
 
   it('supports DynamicAnswer child questions and validates the selected dynamic record identity', () => {
