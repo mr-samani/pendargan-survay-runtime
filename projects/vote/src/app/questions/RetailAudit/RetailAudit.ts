@@ -588,12 +588,15 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
         autoSelectFirstOption: question.settings?.['autoSelectFirstOption'] === true,
         checkDuplicateOptionInSectionLoop: question.settings?.['checkDuplicateOptionInSectionLoop'] === true,
         initialFieldValueFilter: question.effectiveFieldValueFilter(),
-      }, answer => this.updateDraft(node.questionId, answer ? {
-        identificationCode: answer.identificationCode,
-        id: answer.identificationCode,
-        answerTitle: answer.answerTitle ?? '',
-        jsonValuesDictionary: { ...(answer.jsonValuesDictionary ?? {}) },
-      } as unknown as AnswerValue : null, []));
+      }, result => {
+        const answer = result as DynamicDataOption | undefined;
+        this.updateDraft(node.questionId, answer ? {
+          identificationCode: answer.identificationCode,
+          id: answer.identificationCode,
+          answerTitle: answer.answerTitle ?? '',
+          jsonValuesDictionary: { ...(answer.jsonValuesDictionary ?? {}) },
+        } as unknown as AnswerValue : null, []);
+      });
       this.dynamicAnswerControllers.set(node.questionId, controller);
       this.dynamicAnswerFilters.set(node.questionId, question.effectiveFieldValueFilter());
       const subscription = controller.snapshot$.subscribe(state => {
