@@ -99,3 +99,44 @@
 .sku-count-advanced button { min-width: 2.25rem; min-height: 2.25rem; font-size: 1.1rem; }
 .sku-count-advanced output { min-width: 3ch; text-align: center; font-weight: 650; font-variant-numeric: tabular-nums; }
 .sku-count-history { flex-basis: 100%; color: var(--muted-color, #64748b); font-size: .75rem; overflow-wrap: anywhere; }
+
+
+.retail-matrix-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.retail-matrix {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+
+  th, td {
+    padding: .55rem .65rem;
+    border: 1px solid var(--border-color, #d8dee8);
+    text-align: start;
+    vertical-align: middle;
+  }
+
+  th {
+    font-weight: 600;
+    background: var(--surface-secondary, #f5f7fa);
+  }
+
+  td {
+    min-width: 7rem;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]), select {
+    width: 100%;
+    min-width: 5rem;
+  }
+
+  input[type="checkbox"], input[type="radio"] {
+    display: block;
+    margin: 0 auto;
+  }
+}
+.retail-matrix-cell-options {
+  display: grid;
+  gap: .35rem;
+}
