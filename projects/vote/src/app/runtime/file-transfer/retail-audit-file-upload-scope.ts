@@ -76,9 +76,9 @@ export class RetailAuditFileUploadScope {
   remove(uploadId: string): boolean {
     this.assertActive();
     const state = this.findOwnedUpload(uploadId);
+    const questionId = state ? this.findQuestionId(uploadId) : undefined;
     if (!state || !this.coordinator.remove(uploadId)) return false;
 
-    const questionId = this.findQuestionId(uploadId);
     if (questionId && state.result?.fileUniqueId) {
       const next = removeFileAnswer(this.answers.get(questionId) ?? null, state.result.fileUniqueId);
       this.answers.set(questionId, next as AnswerValue);
