@@ -345,4 +345,31 @@ describe('RuntimeSubmissionCoordinator', () => {
     }
   });
 
+  it('treats a populated ABP error envelope as a business failure even when success is omitted', async () => {
+    const response = Object.assign(
+      new CreateOrEditVoterAndDetailsOutputDto({ message: 'The region is full.' }),
+      {
+        error: {
+          message: 'The region is full.',
+          code: 'REGION_QUOTA',
+          validationErrors: [{ message: 'Choose another region', members: ['regionUniqueId'] }],
+        },
+      },
+    );
+    const onSuccess = vi.fn();
+    const onError = vi.fn();
+    const coordinator = new RuntimeSubmissionCoordinator(() => of(response));
+    const outcome = await coordinator.submit(definition, session(), metadata, {}, { onSuccess, onError });
+
+    expect(outcome.status).toBe('failed');
+    if (outcome.status !== 'failed') return;
+    expect(outcome.error).toMatchObject({
+      message: 'The region is full.',
+      code: 'REGION_QUOTA',
+      validationErrors: [{ message: 'Choose another region', members: ['regionUniqueId'] }],
+    });
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledWith(outcome.error);
+  });
+
 });
