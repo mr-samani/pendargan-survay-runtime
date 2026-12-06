@@ -105,51 +105,54 @@
             </div>
           } @else if (isMatrixDynamic(row.node)) {
             @let matrix = matrixDynamicLayout(row.node);
+            @let visibleMatrix = matrixDynamicVisibleLayout(row.node);
             @if (!matrix.isValid) {
               <small class="error" role="alert">{{ 'ChildOfMatrixQuestionsIsInvalid' | translate }}</small>
             } @else {
               <div class="retail-matrix-scroll">
                 <table class="retail-matrix">
                   <thead><tr><th scope="col"></th>
-                    @for (column of matrix.columns; track column.id) {
+                    @for (column of visibleMatrix.columns; track column.id) {
                       <th scope="col">{{ column.description }}</th>
                     }
                   </tr></thead>
                   <tbody>
-                    @for (matrixRow of matrix.rows; track matrixRow.id) {
+                    @for (matrixRow of visibleMatrix.rows; track matrixRow.id) {
                       <tr>
                         <th scope="row">{{ matrixRow.title }}</th>
-                        @for (cell of matrixRow.cells; track cell.questionId) {
+                        @for (cell of matrixRow.cells; track cell.column.id) {
                           <td>
-                            @if (cell.questionType === formQuestionTypes.Matrix_MultiShortText || cell.questionType === formQuestionTypes.ShortText) {
-                              <input type="text" [value]="cell.answer ?? ''" [disabled]="disabled()"
-                                (input)="updateText(cell.questionId, $any($event.target).value)" />
-                            } @else if (cell.questionType === formQuestionTypes.Matrix_MultiNumeric || cell.questionType === formQuestionTypes.Numeric) {
-                              <input type="number" [value]="cell.answer ?? ''" [min]="cell.minimumAnswer ?? null"
-                                [max]="cell.maximumAnswer ?? null" [step]="cell.decimalStep" [disabled]="disabled()"
-                                (input)="updateText(cell.questionId, $any($event.target).value)" />
-                            } @else if (isChoice(cell) && isMultiChoice(cell)) {
-                              <div class="retail-matrix-cell-options">
-                                @for (option of cell.options; track option.id) {
-                                  @if (option.visible) {
-                                    <label><input type="checkbox" [checked]="isOptionSelected(cell, option.id)"
-                                      [disabled]="disabled()"
-                                      (change)="toggleMultiChoice(cell.questionId, option.id, $any($event.target).checked)" />
-                                      {{ option.title }}</label>
+                            @if (cell.child; as matrixCell) {
+                              @if (matrixCell.questionType === formQuestionTypes.Matrix_MultiShortText || matrixCell.questionType === formQuestionTypes.ShortText) {
+                                <input type="text" [value]="matrixCell.answer ?? ''" [disabled]="disabled()"
+                                  (input)="updateText(matrixCell.questionId, $any($event.target).value)" />
+                              } @else if (matrixCell.questionType === formQuestionTypes.Matrix_MultiNumeric || matrixCell.questionType === formQuestionTypes.Numeric) {
+                                <input type="number" [value]="matrixCell.answer ?? ''" [min]="matrixCell.minimumAnswer ?? null"
+                                  [max]="matrixCell.maximumAnswer ?? null" [step]="matrixCell.decimalStep" [disabled]="disabled()"
+                                  (input)="updateText(matrixCell.questionId, $any($event.target).value)" />
+                              } @else if (isChoice(matrixCell) && isMultiChoice(matrixCell)) {
+                                <div class="retail-matrix-cell-options">
+                                  @for (option of matrixCell.options; track option.id) {
+                                    @if (option.visible) {
+                                      <label><input type="checkbox" [checked]="isOptionSelected(matrixCell, option.id)"
+                                        [disabled]="disabled()"
+                                        (change)="toggleMultiChoice(matrixCell.questionId, option.id, $any($event.target).checked)" />
+                                        {{ option.title }}</label>
+                                    }
                                   }
-                                }
-                              </div>
-                            } @else if (isChoice(cell)) {
-                              <select [value]="cell.selectedOptionIds[0] ?? ''" [disabled]="disabled()"
-                                (change)="updateSingleChoice(cell.questionId, $any($event.target).value)">
-                                <option value="">{{ 'SelectOption' | translate }}</option>
-                                @for (option of cell.options; track option.id) {
-                                  @if (option.visible) { <option [value]="option.id">{{ option.title }}</option> }
-                                }
-                              </select>
-                            } @else {
-                              <input [type]="inputType(cell)" [value]="cell.answer ?? ''" [disabled]="disabled()"
-                                (input)="updateText(cell.questionId, $any($event.target).value)" />
+                                </div>
+                              } @else if (isChoice(matrixCell)) {
+                                <select [value]="matrixCell.selectedOptionIds[0] ?? ''" [disabled]="disabled()"
+                                  (change)="updateSingleChoice(matrixCell.questionId, $any($event.target).value)">
+                                  <option value="">{{ 'SelectOption' | translate }}</option>
+                                  @for (option of matrixCell.options; track option.id) {
+                                    @if (option.visible) { <option [value]="option.id">{{ option.title }}</option> }
+                                  }
+                                </select>
+                              } @else {
+                                <input [type]="inputType(matrixCell)" [value]="matrixCell.answer ?? ''" [disabled]="disabled()"
+                                  (input)="updateText(matrixCell.questionId, $any($event.target).value)" />
+                              }
                             }
                           </td>
                         }
