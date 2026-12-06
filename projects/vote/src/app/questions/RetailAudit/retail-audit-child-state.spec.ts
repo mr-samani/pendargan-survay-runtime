@@ -373,6 +373,16 @@ describe('RetailAudit isolated child-answer state', () => {
     expect(validateRetailAuditChildTree(answered)).toBe(true);
   });
 
+  it('uses telephone input semantics for Phone and Mobile child questions', () => {
+    const phone = question('phone', 'retail', FormQuestionTypesEnum.Phone);
+    const mobile = question('mobile', 'retail', FormQuestionTypesEnum.Mobile);
+    const tree = buildRetailAuditChildTree(
+      question('retail', null, FormQuestionTypesEnum.RetailAudit),
+      [phone, mobile],
+    );
+    expect(tree.map(isRetailAuditChildInputType)).toEqual(['tel', 'tel']);
+  });
+
   it('supports source-verified Matrix_Dynamic cell answer types', () => {
     const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
     const numeric = question('numeric-cell', 'retail', FormQuestionTypesEnum.Matrix_MultiNumeric);
