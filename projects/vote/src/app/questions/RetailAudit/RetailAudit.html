@@ -241,6 +241,12 @@
             <ng-container></ng-container>
           } @else if (isHtmlFrame(row.node)) {
             <section class="retail-html-frame" [innerHTML]="row.node.title | safeHtml"></section>
+          } @else if (isCaptcha(row.node)) {
+            <retail-audit-captcha-child
+              [questionId]="row.node.questionId"
+              [formGuid]="vote.formGuid"
+              [disabled]="disabled()"
+              (validated)="onCaptchaValidated(row.node, $event)" />
           } @else if (isRecordsOtherForms(row.node)) {
             <select [id]="'retail-child-' + row.node.questionId"
               [value]="row.node.selectedOptionIds[0] ?? ''" [disabled]="disabled()"
