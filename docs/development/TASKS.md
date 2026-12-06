@@ -132,3 +132,10 @@ For implementation details and latest evidence, see ../ai/CURRENT-STATUS.md and 
 - Added image-backed option rendering for UniqueSelectWithImageOptions and MultiSelectWithImageOptions inside the RetailAudit child editor. Single-select and multi-select interactions keep the existing canonical selectedOptionIds/answer serialization shape.
 - Added accessible pressed-state buttons, lazy image loading, responsive wrapping, and optional-answer clearing. Existing Emoji-specific presentation remains separate.
 - Added regression coverage for image URL projection, single/multi selection state and child-tree validation. Browser visual parity remains unverified and is still covered by the existing deferred browser-E2E gate.
+
+
+## Legacy formula token-pipeline fixtures — 2026-12-06
+
+- Added source-derived regression fixtures for legacy space-split dependency tokens (including duplicate dependencies and `#`/`@` prefix stripping), exact-case answer-token replacement, all-occurrence replacement, missing-token-to-null behavior, and the archived replacement behavior inside space-delimited quoted text.
+- These tests exercise the compatibility adapter against the archived `LogicService.replaceFormulaValues` and `formula.helper.ts` contracts. They do not yet prove complete `cleanUpFormula` + evaluator parity or expressionCaseSensitive mode parity.
+- Verified by [GitHub Actions run 47617705348](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/47617705348): production build and bundle attribution passed; 87 test files passed, 591 tests passed and 1 was skipped; opt-in runtime benchmarks completed successfully.
