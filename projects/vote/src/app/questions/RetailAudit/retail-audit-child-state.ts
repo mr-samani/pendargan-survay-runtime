@@ -284,13 +284,15 @@ export function isRetailAuditChildPriority(node: RetailAuditChildNode): boolean 
 export function isRetailAuditChildLongText(node: RetailAuditChildNode): boolean {
   return node.questionType === FormQuestionTypesEnum.LongText;
 }
-export function isRetailAuditChildInputType(node: RetailAuditChildNode): 'number' | 'date' | 'time' | 'email' | 'text' {
+export function isRetailAuditChildInputType(node: RetailAuditChildNode): 'number' | 'date' | 'time' | 'email' | 'tel' | 'text' {
   switch (node.questionType) {
     case FormQuestionTypesEnum.Numeric:
     case FormQuestionTypesEnum.Matrix_MultiNumeric: return 'number';
     case FormQuestionTypesEnum.Date: return 'date';
     case FormQuestionTypesEnum.Time: return 'time';
     case FormQuestionTypesEnum.Email: return 'email';
+    case FormQuestionTypesEnum.Phone:
+    case FormQuestionTypesEnum.Mobile: return 'tel';
     default: return 'text';
   }
 }
