@@ -13,6 +13,7 @@ import { resolveSurveyVisibility } from '../../runtime/visibility/visibility-eng
 import { resolveLegacyGlobalVariableText } from '../../runtime/session/legacy-global-variable-text';
 import { DynamicDataRefreshCoordinator } from '../../runtime/data/dynamic-data-refresh-coordinator';
 import { projectSurveyChartRows, readSurveyChartSettings, type SurveyChartRow } from '../Chart/chart-data';
+import { parseSurveyLocationAnswer, serializeSurveyLocationAnswer, type SurveyLocationCoordinates } from '../Location/location-answer';
 import { buildMatrixDynamicLayout, projectVisibleMatrixDynamicLayout } from '../MatrixDynamic/matrix-dynamic-layout';
 import {
   buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditPersistedVariables, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildChoice,
@@ -64,6 +65,10 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   readonly chartRowsByQuestion = signal<Readonly<Record<string, readonly SurveyChartRow[]>>>({});
   readonly chartLoadingByQuestion = signal<Readonly<Record<string, boolean>>>({});
   readonly chartErrorsByQuestion = signal<Readonly<Record<string, string | null>>>({});
+  readonly locationDrafts = signal<Readonly<Record<string, SurveyLocationCoordinates>>>({});
+  readonly locationErrors = signal<Readonly<Record<string, string | null>>>({});
+  readonly locationBusyIds = signal<ReadonlySet<string>>(new Set());
+
   readonly editorRows = computed(() => flattenRetailAuditChildRows(this.editorDraft() ?? []));
   readonly editorCanSave = computed(() => this.editorRows().every((row) =>
     isRetailAuditChildEditorSupported(row.node)) &&
@@ -160,6 +165,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     this.editorDraft.set(children);
     this.bindDynamicSkuChildren(children);
     this.bindChartChildren(children);
+    this.initializeLocationDrafts(children);
   }
   cancelEditor(): void {
     this.disposeDynamicSkuChildren();
@@ -167,6 +173,9 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     this.editorDraftValue = null;
     this.editorDraft.set(null);
     this.editorFormulaProjection.set(null);
+    this.locationDrafts.set({});
+    this.locationErrors.set({});
+    this.locationBusyIds.set(new Set());
   }
   updateText(questionId: string, value: string): void {
     const node = this.editorRows().find((row) => row.node.questionId === questionId)?.node;
@@ -289,6 +298,84 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   }
   isLongText(node: RetailAuditChildNode): boolean { return isRetailAuditChildLongText(node); }
   isLocation(node: RetailAuditChildNode): boolean { return isRetailAuditChildLocation(node); }
+  locationValue(questionId: string, key: keyof SurveyLocationCoordinates): string {
+    const value = this.locationDrafts()[questionId]?.[key];
+    return typeof value === 'number' && Number.isFinite(value) ? String(value) : '';
+  }
+  locationError(questionId: string): string | null {
+    return this.locationErrors()[questionId] ?? null;
+  }
+  locationBusy(questionId: string): boolean {
+    return this.locationBusyIds().has(questionId);
+  }
+  updateLocationCoordinate(questionId: string, key: keyof SurveyLocationCoordinates, raw: string): void {
+    if (this.disabled()) return;
+    const node = this.editorRows().find(row => row.node.questionId === questionId)?.node;
+    if (!node) return;
+    const current = this.locationDrafts()[questionId] ??
+      parseSurveyLocationAnswer(node.answer) ?? { latitude: Number.NaN, longitude: Number.NaN, zoom: 18 };
+    const parsed = raw.trim() === '' ? Number.NaN : Number(raw);
+    const next = Object.freeze({ ...current, [key]: parsed }) as SurveyLocationCoordinates;
+    this.locationDrafts.update(values => ({ ...values, [questionId]: next }));
+    this.locationErrors.update(values => ({ ...values, [questionId]: null }));
+    this.publishLocationDraft(questionId, next);
+  }
+  useCurrentLocation(questionId: string): void {
+    if (this.disabled() || this.locationBusy(questionId)) return;
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      this.locationErrors.update(values => ({ ...values, [questionId]: 'Geolocation is not available in this browser.' }));
+      return;
+    }
+    this.locationBusyIds.update(values => new Set(values).add(questionId));
+    this.locationErrors.update(values => ({ ...values, [questionId]: null }));
+    navigator.geolocation.getCurrentPosition(
+      position => {
+        const current = this.locationDrafts()[questionId] ?? { latitude: Number.NaN, longitude: Number.NaN, zoom: 18 };
+        const next = Object.freeze({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          zoom: Number.isFinite(current.zoom) ? current.zoom : 18,
+        });
+        this.locationDrafts.update(values => ({ ...values, [questionId]: next }));
+        this.publishLocationDraft(questionId, next);
+        this.locationBusyIds.update(values => {
+          const nextIds = new Set(values);
+          nextIds.delete(questionId);
+          return nextIds;
+        });
+      },
+      error => {
+        this.locationBusyIds.update(values => {
+          const nextIds = new Set(values);
+          nextIds.delete(questionId);
+          return nextIds;
+        });
+        const message = error.code === error.PERMISSION_DENIED
+          ? 'Location permission was denied.'
+          : error.code === error.TIMEOUT
+            ? 'Getting your location timed out. Try again.'
+            : 'Your location could not be determined.';
+        this.locationErrors.update(values => ({ ...values, [questionId]: message }));
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+    );
+  }
+  private initializeLocationDrafts(nodes: readonly RetailAuditChildNode[]): void {
+    const values: Record<string, SurveyLocationCoordinates> = {};
+    for (const row of flattenRetailAuditChildRows(nodes)) {
+      if (isRetailAuditChildLocation(row.node)) {
+        values[row.node.questionId] = parseSurveyLocationAnswer(row.node.answer) ??
+          Object.freeze({ latitude: Number.NaN, longitude: Number.NaN, zoom: 18 });
+      }
+    }
+    this.locationDrafts.set(values);
+    this.locationErrors.set({});
+    this.locationBusyIds.set(new Set());
+  }
+  private publishLocationDraft(questionId: string, value: SurveyLocationCoordinates): void {
+    this.updateDraft(questionId, serializeSurveyLocationAnswer(value), []);
+  }
+
   isSkuCount(node: RetailAuditChildNode): boolean { return isRetailAuditChildSkuCount(node); }
   skuCountRows(node: RetailAuditChildNode) { return getRetailAuditSkuCountRows(node); }
 
