@@ -88,6 +88,13 @@ export const REGISTRED_QUESTIONS = createQuestionRendererRegistry({
 });
 
 
+/** Types rendered by the Vote host shell and intentionally excluded from the generic registry. */
+export const HOST_INTEGRATED_QUESTION_TYPES = Object.freeze([
+  FormQuestionTypesEnum.FileUpload,
+  FormQuestionTypesEnum.VoiceRecord,
+  FormQuestionTypesEnum.Payment,
+] as const);
+
 /** Question types currently backed by a concrete runtime renderer. */
 export const SUPPORTED_QUESTION_RENDERER_TYPES = Object.freeze([
   FormQuestionTypesEnum.ShortText,
