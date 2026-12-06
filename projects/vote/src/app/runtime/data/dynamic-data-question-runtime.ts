@@ -198,6 +198,17 @@ export function setDynamicSkuTotal(
     Object.is(item.total, total) ? item : { ...item, total });
 }
 
+/** Updates the pending quantity without committing it to the accumulated total. */
+export function setDynamicSkuQuantity(
+  selected: readonly DynamicSkuItemState[],
+  identificationCode: string | number,
+  quantity: number,
+): readonly DynamicSkuItemState[] {
+  if (!Number.isFinite(quantity) || quantity <= 0) return selected;
+  return updateDynamicSku(selected, identificationCode, (item) =>
+    Object.is(item.quantity, quantity) ? item : { ...item, quantity });
+}
+
 export function sumDynamicSkuTotals(selected: readonly DynamicSkuItemState[]): number {
   return selected.reduce((sum, item) => sum + toFiniteNumber(item.total, 0), 0);
 }
