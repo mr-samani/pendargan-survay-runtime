@@ -192,6 +192,7 @@ export function isRetailAuditChildEditorSupported(node: RetailAuditChildNode): b
     CHOICE_TYPES.has(node.questionType as FormQuestionTypesEnum) ||
     node.questionType === FormQuestionTypesEnum.SkuCount ||
     node.questionType === FormQuestionTypesEnum.SkuCount_Dynamic ||
+    node.questionType === FormQuestionTypesEnum.DynamicAnswer ||
     node.questionType === FormQuestionTypesEnum.Chart ||
     node.questionType === FormQuestionTypesEnum.Location ||
     SCALAR_TYPES.has(node.questionType as FormQuestionTypesEnum);
@@ -228,6 +229,10 @@ export function isRetailAuditChildDynamicSkuCount(node: RetailAuditChildNode): b
 
 export function isRetailAuditChildChart(node: RetailAuditChildNode): boolean {
   return node.questionType === FormQuestionTypesEnum.Chart;
+}
+
+export function isRetailAuditChildDynamicAnswer(node: RetailAuditChildNode): boolean {
+  return node.questionType === FormQuestionTypesEnum.DynamicAnswer;
 }
 
 export function getRetailAuditDynamicSkuRows(node: RetailAuditChildNode): readonly DynamicSkuItemState[] {
@@ -388,6 +393,14 @@ function isNodeValid(node: RetailAuditChildNode): boolean {
   if (node.questionChilds.length > 0 || CONTAINER_TYPES.has(node.questionType as FormQuestionTypesEnum)) return true;
   if (node.questionType === FormQuestionTypesEnum.Location) {
     return isEmpty(node.answer) ? !node.isRequired : parseSurveyLocationAnswer(node.answer) !== null;
+  }
+  if (node.questionType === FormQuestionTypesEnum.DynamicAnswer) {
+    if (isEmpty(node.answer)) return !node.isRequired;
+    if (node.answer === null || typeof node.answer !== 'object' || Array.isArray(node.answer)) return false;
+    const selected = node.answer as Readonly<Record<string, unknown>>;
+    const identificationCode = selected['identificationCode'] ?? selected['id'];
+    return (typeof identificationCode === 'string' && identificationCode.length > 0) ||
+      (typeof identificationCode === 'number' && Number.isFinite(identificationCode));
   }
   if (node.questionType === FormQuestionTypesEnum.SkuCount_Dynamic) {
     if (isEmpty(node.answer)) return !node.isRequired;
