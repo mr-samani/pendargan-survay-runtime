@@ -6,6 +6,7 @@ import {
   buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditPersistedVariables, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildEditorSupported,
   isRetailAuditChildInputType, isRetailAuditChildPriority, isRetailAuditChildSkuCount, isRetailAuditChildLocation,
   getRetailAuditSkuCountRows, getRetailAuditDynamicSkuRows, isRetailAuditChildDynamicSkuCount,
+  isRetailAuditChildChart,
   updateRetailAuditSkuCountRows, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
 } from './retail-audit-child-state';
 function question(uniqueId: string, parentUniqueId: string | null, questionType: FormQuestionTypesEnum): QuestionModel {
@@ -339,6 +340,29 @@ describe('RetailAudit isolated child-answer state', () => {
     const tree = buildRetailAuditChildTree(root, [sku]);
     expect(getRetailAuditSkuCountRows(tree[0])[0].total).toBe(0);
     expect(validateRetailAuditChildTree(tree)).toBeUndefined();
+  });
+
+  it('treats Chart child questions as read-only display nodes, not required answers', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const chart = {
+      ...question('chart', 'retail', FormQuestionTypesEnum.Chart),
+      isRequired: true,
+      dynamicDataUniqueId: 'chart-source',
+      settings: {
+        chartCategoryColumn: 'region',
+        chartSetting: [{ title: 'Sales', nameSpace: 'sales', chartType: 'column' }],
+      },
+    } as unknown as QuestionModel;
+    const tree = buildRetailAuditChildTree(root, [chart]);
+    expect(isRetailAuditChildChart(tree[0])).toBe(true);
+    expect(isRetailAuditChildEditorSupported(tree[0])).toBe(true);
+    expect(validateRetailAuditChildTree(tree)).toBeUndefined();
+    const withOtherAnswer = buildRetailAuditChildTree(root, [
+      chart,
+      question('required-text', 'retail', FormQuestionTypesEnum.ShortText),
+    ]);
+    const answered = updateRetailAuditChildAnswer(withOtherAnswer, 'required-text-form', 'done');
+    expect(validateRetailAuditChildTree(answered)).toBe(true);
   });
 
   it('restores Dynamic SkuCount child rows and validates required totals', () => {
