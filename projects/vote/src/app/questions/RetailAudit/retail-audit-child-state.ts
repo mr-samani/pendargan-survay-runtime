@@ -12,6 +12,9 @@ export interface RetailAuditChildOption {
   readonly visible: boolean;
   readonly imageUrl?: string;
   readonly sourceId?: string;
+  readonly identificationCode?: string | number;
+  readonly dynamicDataUniqueId?: string;
+  readonly jsonValuesDictionary?: Readonly<Record<string, string>>;
 }
 export interface RetailAuditChildNode {
   readonly questionId: string;
@@ -124,14 +127,24 @@ export function buildRetailAuditChildTree(
       endForm: prior?.['endForm'] === true || question.runtimeEndForm?.() === true,
       answer: toAnswerValue(rawAnswer),
       selectedOptionIds: Object.freeze(readSelectedOptions(prior, rawAnswer, question)),
-      options: Object.freeze((question.questionOptions ?? []).map((option) => Object.freeze({
-        id: option.uniqueIdPerForm ?? option.uniqueId ?? '',
-        title: projectedText(formulaProjection?.optionTitles, option.uniqueIdPerForm, option.uniqueId) ?? option.title ?? '',
-        visible: projected(formulaProjection?.optionVisibility, option.uniqueIdPerForm, option.uniqueId) ?? (option.runtimeVisibility ?? (option.canShow !== false && option.dontShow !== true)),
-        imageUrl: typeof option.settings?.['imageUrl'] === 'string' && option.settings['imageUrl'].trim()
-          ? option.settings['imageUrl'] as string : undefined,
-        sourceId: option.uniqueId ?? undefined,
-      })).filter((option) => option.id.length > 0)),
+      options: Object.freeze((question.questionType === FormQuestionTypesEnum.RecordsOtherForms
+        ? (question.initialDynamicDataAnswer ?? []).map((option) => ({
+            id: String(option.identificationCode ?? ''),
+            title: option.answerTitle ?? String(option.identificationCode ?? ''),
+            visible: true,
+            identificationCode: option.identificationCode,
+            dynamicDataUniqueId: option.dynamicDataUniqueId ?? question.dynamicDataUniqueId ?? '',
+            jsonValuesDictionary: Object.freeze({ ...(option.jsonValuesDictionary ?? {}) }),
+          }))
+        : (question.questionOptions ?? []).map((option) => ({
+            id: option.uniqueIdPerForm ?? option.uniqueId ?? '',
+            title: projectedText(formulaProjection?.optionTitles, option.uniqueIdPerForm, option.uniqueId) ?? option.title ?? '',
+            visible: projected(formulaProjection?.optionVisibility, option.uniqueIdPerForm, option.uniqueId) ?? (option.runtimeVisibility ?? (option.canShow !== false && option.dontShow !== true)),
+            imageUrl: typeof option.settings?.['imageUrl'] === 'string' && option.settings['imageUrl'].trim()
+              ? option.settings['imageUrl'] as string : undefined,
+            sourceId: option.uniqueId ?? undefined,
+          }))).map(option => Object.freeze(option))
+        .filter((option) => option.id.length > 0)),
       questionChilds: Object.freeze(children),
     });
   };
@@ -194,6 +207,7 @@ export function isRetailAuditChildEditorSupported(node: RetailAuditChildNode): b
     node.questionType === FormQuestionTypesEnum.SkuCount_Dynamic ||
     node.questionType === FormQuestionTypesEnum.DynamicAnswer ||
     node.questionType === FormQuestionTypesEnum.HtmlFrame ||
+    node.questionType === FormQuestionTypesEnum.RecordsOtherForms ||
     node.questionType === FormQuestionTypesEnum.Chart ||
     node.questionType === FormQuestionTypesEnum.Location ||
     SCALAR_TYPES.has(node.questionType as FormQuestionTypesEnum);
@@ -238,6 +252,10 @@ export function isRetailAuditChildDynamicAnswer(node: RetailAuditChildNode): boo
 
 export function isRetailAuditChildHtmlFrame(node: RetailAuditChildNode): boolean {
   return node.questionType === FormQuestionTypesEnum.HtmlFrame;
+}
+
+export function isRetailAuditChildRecordsOtherForms(node: RetailAuditChildNode): boolean {
+  return node.questionType === FormQuestionTypesEnum.RecordsOtherForms;
 }
 
 export function getRetailAuditDynamicSkuRows(node: RetailAuditChildNode): readonly DynamicSkuItemState[] {
@@ -400,7 +418,8 @@ function isNodeValid(node: RetailAuditChildNode): boolean {
   if (node.questionType === FormQuestionTypesEnum.Location) {
     return isEmpty(node.answer) ? !node.isRequired : parseSurveyLocationAnswer(node.answer) !== null;
   }
-  if (node.questionType === FormQuestionTypesEnum.DynamicAnswer) {
+  if (node.questionType === FormQuestionTypesEnum.DynamicAnswer ||
+      node.questionType === FormQuestionTypesEnum.RecordsOtherForms) {
     if (isEmpty(node.answer)) return !node.isRequired;
     if (node.answer === null || typeof node.answer !== 'object' || Array.isArray(node.answer)) return false;
     const selected = node.answer as Readonly<Record<string, unknown>>;
@@ -483,6 +502,13 @@ function readSelectedOptions(
 ): string[] {
   if (Array.isArray(saved?.['selectedOptionIds'])) {
     return saved['selectedOptionIds'].filter((id): id is string => typeof id === 'string');
+  }
+  if (question.questionType === FormQuestionTypesEnum.RecordsOtherForms && answer !== null &&
+      typeof answer === 'object' && !Array.isArray(answer)) {
+    const identificationCode = (answer as Record<string, unknown>)['identificationCode'];
+    if (typeof identificationCode === 'string' || typeof identificationCode === 'number') {
+      return [String(identificationCode)];
+    }
   }
   if (typeof answer !== 'string') return [];
   const answerIds = answer.split(/،|,/).map((id) => id.trim()).filter(Boolean);
