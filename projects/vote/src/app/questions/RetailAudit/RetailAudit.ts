@@ -13,6 +13,7 @@ import { resolveSurveyVisibility } from '../../runtime/visibility/visibility-eng
 import { resolveLegacyGlobalVariableText } from '../../runtime/session/legacy-global-variable-text';
 import { DynamicDataRefreshCoordinator } from '../../runtime/data/dynamic-data-refresh-coordinator';
 import { projectSurveyChartRows, readSurveyChartSettings, type SurveyChartRow } from '../Chart/chart-data';
+import { buildMatrixDynamicLayout } from '../MatrixDynamic/matrix-dynamic-layout';
 import {
   buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditPersistedVariables, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildChoice,
   isRetailAuditChildEditorSupported, isRetailAuditChildInputType, isRetailAuditChildLongText, isRetailAuditChildLocation,
@@ -206,6 +207,34 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
       validateRetailAuditChildTree(draft),
     );
     this.cancelEditor();
+  }
+  isMatrix(node: RetailAuditChildNode): boolean {
+    return node.questionType === FormQuestionTypesEnum.Matrix;
+  }
+  isMatrixDynamic(node: RetailAuditChildNode): boolean {
+    return node.questionType === FormQuestionTypesEnum.Matrix_Dynamic;
+  }
+  isMatrixCell(node: RetailAuditChildNode): boolean {
+    return this.editorRows().some(row =>
+      (row.node.questionType === FormQuestionTypesEnum.Matrix ||
+        row.node.questionType === FormQuestionTypesEnum.Matrix_Dynamic) &&
+      row.node.questionChilds.some(child => child.questionId === node.questionId));
+  }
+  matrixRows(node: RetailAuditChildNode): readonly RetailAuditChildNode[] {
+    return node.questionChilds.filter(child =>
+      child.isActive && child.isVisible && !child.dontShow && !child.endForm);
+  }
+  matrixColumns(node: RetailAuditChildNode): readonly RetailAuditChildNode['options'][number][] {
+    return this.matrixRows(node)[0]?.options.filter(option => option.visible) ?? [];
+  }
+  matrixDynamicLayout(node: RetailAuditChildNode) {
+    return buildMatrixDynamicLayout(node.questionChilds.map(child => ({
+      uniqueId: child.sourceId,
+      uniqueIdPerForm: child.questionId,
+      title: child.title,
+      description: child.description ?? '',
+      questionType: child.questionType,
+    })), node.matrixParts);
   }
   isContainer(node: RetailAuditChildNode): boolean {
     return node.questionType === FormQuestionTypesEnum.Group ||
