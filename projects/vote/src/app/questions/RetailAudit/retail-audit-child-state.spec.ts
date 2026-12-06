@@ -272,6 +272,58 @@ describe('RetailAudit isolated child-answer state', () => {
     expect(validateRetailAuditChildTree(complete)).toBe(true);
   });
 
+  it('allows partially completed optional SkuCount rows but requires every total when required', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const optionalSku = {
+      ...question('optional-sku', 'retail', FormQuestionTypesEnum.SkuCount),
+      isRequired: false,
+      questionOptions: [
+        { uniqueId: 'sku-a', uniqueIdPerForm: 'sku-a-form', title: 'SKU A' },
+        { uniqueId: 'sku-b', uniqueIdPerForm: 'sku-b-form', title: 'SKU B' },
+      ],
+    } as unknown as QuestionModel;
+    const requiredSku = { ...optionalSku, uniqueId: 'required-sku', uniqueIdPerForm: 'required-sku-form', isRequired: true } as unknown as QuestionModel;
+
+    const optionalTree = buildRetailAuditChildTree(root, [optionalSku]);
+    const optionalRows = getRetailAuditSkuCountRows(optionalTree[0]);
+    const partialOptional = updateRetailAuditChildAnswer(optionalTree, optionalTree[0].questionId, [
+      { ...optionalRows[0], total: 3 },
+      { ...optionalRows[1], total: null },
+    ] as unknown as AnswerValue);
+    expect(validateRetailAuditChildTree(partialOptional)).toBe(true);
+
+    const requiredTree = buildRetailAuditChildTree(root, [requiredSku]);
+    const requiredRows = getRetailAuditSkuCountRows(requiredTree[0]);
+    const partialRequired = updateRetailAuditChildAnswer(requiredTree, requiredTree[0].questionId, [
+      { ...requiredRows[0], total: 3 },
+      { ...requiredRows[1], total: null },
+    ] as unknown as AnswerValue);
+    expect(validateRetailAuditChildTree(partialRequired)).toBe(false);
+  });
+
+  it('rejects unknown and duplicate SkuCount option rows during RetailAudit validation', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const sku = {
+      ...question('sku', 'retail', FormQuestionTypesEnum.SkuCount),
+      questionOptions: [
+        { uniqueId: 'sku-a', uniqueIdPerForm: 'sku-a-form', title: 'SKU A' },
+        { uniqueId: 'sku-b', uniqueIdPerForm: 'sku-b-form', title: 'SKU B' },
+      ],
+    } as unknown as QuestionModel;
+    const tree = buildRetailAuditChildTree(root, [sku]);
+    const rows = getRetailAuditSkuCountRows(tree[0]);
+    const unknown = updateRetailAuditChildAnswer(tree, tree[0].questionId, [
+      { ...rows[0], questionOptionUniqueId: 'not-in-definition', total: 1 },
+    ] as unknown as AnswerValue);
+    const duplicate = updateRetailAuditChildAnswer(tree, tree[0].questionId, [
+      { ...rows[0], total: 1 },
+      { ...rows[1], questionOptionUniqueId: rows[0].questionOptionUniqueId, total: 2 },
+    ] as unknown as AnswerValue);
+
+    expect(validateRetailAuditChildTree(unknown)).toBe(false);
+    expect(validateRetailAuditChildTree(duplicate)).toBe(false);
+  });
+
   it('initializes advanced SkuCount rows with the legacy zero total and permits optional empty values', () => {
     const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
     const sku = {
