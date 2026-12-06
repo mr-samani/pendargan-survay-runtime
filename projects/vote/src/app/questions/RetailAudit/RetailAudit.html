@@ -239,6 +239,8 @@
             <small class="container-hint">{{ 'Group' | translate }}</small>
           } @else if (isMatrixCell(row.node)) {
             <ng-container></ng-container>
+          } @else if (isHtmlFrame(row.node)) {
+            <section class="retail-html-frame" [innerHTML]="row.node.title | safeHtml"></section>
           } @else if (isDynamicAnswer(row.node)) {
             @let answerState = dynamicAnswerSnapshot(row.node.questionId);
             <div class="dynamic-answer-child">
