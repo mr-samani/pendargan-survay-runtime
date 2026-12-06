@@ -24,6 +24,11 @@ describe('source-aligned legacy formula normalizer', () => {
     expect(normalized).toContain('==');
   });
 
+  it('matches the archived normalized token string for a representative mixed expression', () => {
+    expect(cleanUpLegacyFormula('@Q1.Number>=10&&@Q2.Number<20||[%Amount%]==0'))
+      .toBe('  @Q1.Number >= 10 && @Q2.Number < 20 || [%Amount%] == 0  ');
+  });
+
   it('keeps the legacy quoted-string conversion and normalizes surrounding spaces', () => {
     const normalized = cleanUpLegacyFormula('@Q1.Text=="hello world"');
     expect(normalized.trim()).toContain('"hello world"');
