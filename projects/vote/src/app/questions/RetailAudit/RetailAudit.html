@@ -123,30 +123,36 @@
               } @else {
                 <table class="retail-matrix">
                   <thead><tr><th scope="col"></th>
-                    @for (option of matrixColumns(row.node); track option.id) {
-                      <th scope="col">{{ option.title }}</th>
+                    @for (option of matrixColumns(row.node); track $index; let columnIndex = $index) {
+                      @if (matrixColumnVisible(row.node, columnIndex)) {
+                        <th scope="col">{{ option.title }}</th>
+                      }
                     }
                   </tr></thead>
                   <tbody>
                     @for (matrixRow of matrixRows(row.node); track matrixRow.questionId) {
                       <tr>
                         <th scope="row">{{ matrixRow.title }}</th>
-                        @for (column of matrixColumns(row.node); track column.id) {
-                          <td>
-                            @if (matrixCellOption(matrixRow, column.id); as cellOption) {
-                              @if (matrixRow.questionType === formQuestionTypes.Matrix_Radio) {
-                                <input type="radio" [name]="'retail-matrix-' + matrixRow.questionId"
-                                  [checked]="isOptionSelected(matrixRow, cellOption.id)"
-                                  [disabled]="disabled() || !cellOption.visible"
-                                  (change)="updateSingleChoice(matrixRow.questionId, cellOption.id)" />
-                              } @else {
-                                <input type="checkbox"
-                                  [checked]="isOptionSelected(matrixRow, cellOption.id)"
-                                  [disabled]="disabled() || !cellOption.visible"
-                                  (change)="toggleMultiChoice(matrixRow.questionId, cellOption.id, $any($event.target).checked)" />
+                        @for (column of matrixColumns(row.node); track $index; let columnIndex = $index) {
+                          @if (matrixColumnVisible(row.node, columnIndex)) {
+                            <td>
+                              @if (matrixCellOption(matrixRow, columnIndex); as cellOption) {
+                                @if (cellOption.visible) {
+                                  @if (matrixRow.questionType === formQuestionTypes.Matrix_Radio) {
+                                    <input type="radio" [name]="'retail-matrix-' + matrixRow.questionId"
+                                      [checked]="isOptionSelected(matrixRow, cellOption.id)"
+                                      [disabled]="disabled()"
+                                      (change)="updateSingleChoice(matrixRow.questionId, cellOption.id)" />
+                                  } @else {
+                                    <input type="checkbox"
+                                      [checked]="isOptionSelected(matrixRow, cellOption.id)"
+                                      [disabled]="disabled()"
+                                      (change)="toggleMultiChoice(matrixRow.questionId, cellOption.id, $any($event.target).checked)" />
+                                  }
+                                }
                               }
-                            }
-                          </td>
+                            </td>
+                          }
                         }
                       </tr>
                     }
