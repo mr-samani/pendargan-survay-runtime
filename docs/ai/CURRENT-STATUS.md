@@ -603,3 +603,10 @@ The host now exposes final and temporary submission actions; the temporary-save 
 - [GitHub Actions run 47618487714](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/47618487714) passed: production build, bundle attribution, 87 test files, 594 passed, 1 skipped and opt-in runtime benchmarks.
 - Source review of archived `expression-evaluator.ts` confirms separate JavaScript and MathJS execution modes selected by `expressionCaseSensitive`. The current `ngx-exp-parser` implementation does not reproduce that mode split; its string-coercion equality makes `true == 1` false, unlike JavaScript loose equality. MathJS mode also performs legacy `math.` and logical-operator normalization before evaluation. This is a concrete open compatibility blocker, not a passing-parity claim. SESSION-002 remains open; keep the archived evaluator as oracle.
 - Existing quality warnings remain: initial bundle attribution is 1.04 MB and npm reports one High severity vulnerability. No bundle or audit remediation was included here.
+
+
+## Upstream formula equality fix proposed — 2026-12-06
+
+- Opened draft [mr-samani/ExpParser PR #3](https://github.com/mr-samani/ExpParser/pull/3), commit `f572c9128b96ec73180c33ed69a023567e0a98da`. It changes both the AST evaluator and bytecode evaluator so `==` / `!=` use JavaScript abstract equality, as the archived ExpEvaluator's custom MathJS operators do. Integration tests exercise the actual FormulaEngineService for number/string, boolean/number, empty-string/number, null/undefined and strict equality cases.
+- CI run [47619473823](https://github.com/mr-samani/ExpParser/actions/runs/47619473823) was in progress when this status was written. The runtime repository still consumes `ngx-exp-parser@1.0.2`; this upstream fix is not yet available to the survey runtime.
+- After the upstream PR is validated and released, update the survey runtime dependency and lockfile and add a consumer-level integration test. This fixes one proven operator mismatch only; separate `expressionCaseSensitive` JavaScript/MathJS mode parity and the full captured formula corpus remain open.
