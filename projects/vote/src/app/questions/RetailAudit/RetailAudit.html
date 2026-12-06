@@ -113,7 +113,7 @@
               @if (skuState?.options?.length) {
                 <div class="dynamic-sku-suggestions">
                   @for (option of skuState!.options; track option.identificationCode) {
-                    <button type="button" [disabled]="disabled() || skuState!.selectedSkus.some(sku => String(sku.identificationCode) === String(option.identificationCode))"
+                    <button type="button" [disabled]="disabled() || isDynamicSkuSelected(skuState!, option.identificationCode)"
                       (click)="addDynamicSku(row.node, option)">
                       {{ option.answerTitle }} <span aria-hidden="true">+</span>
                     </button>
