@@ -33,10 +33,15 @@ The normal production build, Vitest suite and existing runtime profile benchmark
 
 ## Latest verified CI
 
-Latest verified CI: [run 47619700571](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/47619700571) passed production build, bundle attribution, small/medium/large runtime profiles and all tests: 87 test files, 594 passed, 1 skipped. This run includes the upstream loose-equality fix status documentation, source-derived wrapped-token substitution fixtures and the earlier legacy formula token-pipeline, exact-normalizer and real FormulaEngineService checks. It also includes RetailAudit restore/serialization and specialized renderer regressions. Bundle attribution still reports an initial bundle of 1.04 MB and npm reports one High severity vulnerability; neither was addressed in this milestone.
+Latest verified CI: [run 47619700571](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/47619700571) passed production build, bundle attribution, small/medium/large runtime profiles and all tests: 87 test files, 594 passed, 1 skipped. This run includes source-derived wrapped-token substitution fixtures, legacy formula token-pipeline and exact-normalizer checks. Vote comparison semantics remain strict (=== / !==); loose equality is explicitly out of scope. It also includes RetailAudit restore/serialization and specialized renderer regressions. Bundle attribution still reports an initial bundle of 1.04 MB and npm reports one High severity vulnerability; neither was addressed in this milestone.
 
 ## RetailAudit image-choice controls — 2026-12-05
 
 - Added image-backed option rendering for UniqueSelectWithImageOptions and MultiSelectWithImageOptions inside the RetailAudit child editor. Single-select and multi-select interactions keep the existing canonical selectedOptionIds/answer serialization shape.
 - Added accessible pressed-state buttons, lazy image loading, responsive wrapping, and optional-answer clearing. Existing Emoji-specific presentation remains separate.
 - Added regression coverage for image URL projection, single/multi selection state and child-tree validation. Browser visual parity remains unverified and is still covered by the existing deferred browser-E2E gate.
+
+
+## Strict comparison contract correction — 2026-12-06
+
+The owner explicitly rejected loose equality for Vote. The consumer-level FormulaEngineService regression now verifies that 1 === "1" and true === 1 are false, while the corresponding !== comparisons are true. Do not modify or depend on the separate ExpParser loose-equality proposal. Continue formula compatibility work only where it does not weaken this strict contract.
