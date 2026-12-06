@@ -340,6 +340,39 @@ describe('RetailAudit isolated child-answer state', () => {
     expect(validateRetailAuditChildTree(tree)).toBeUndefined();
   });
 
+  it('rejects RetailAudit Matrix_Dynamic answers when child cells do not fill complete rows', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const matrix = {
+      ...question('dynamic-matrix', 'retail', FormQuestionTypesEnum.Matrix_Dynamic),
+      matrixParts: 2,
+    } as unknown as QuestionModel;
+    const cells = [
+      { ...question('cell-1', 'dynamic-matrix', FormQuestionTypesEnum.Matrix_MultiShortText), isRequired: false },
+      { ...question('cell-2', 'dynamic-matrix', FormQuestionTypesEnum.Matrix_MultiNumeric), isRequired: false },
+      { ...question('cell-3', 'dynamic-matrix', FormQuestionTypesEnum.Matrix_MultiShortText), isRequired: false },
+    ] as unknown as QuestionModel[];
+    const tree = buildRetailAuditChildTree(root, [matrix, ...cells]);
+    const answered = updateRetailAuditChildAnswer(tree, 'cell-1-form', 'value');
+    expect(validateRetailAuditChildTree(answered)).toBe(false);
+  });
+
+  it('accepts a structurally valid RetailAudit Matrix_Dynamic layout with optional empty cells', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const matrix = {
+      ...question('dynamic-matrix', 'retail', FormQuestionTypesEnum.Matrix_Dynamic),
+      matrixParts: 2,
+    } as unknown as QuestionModel;
+    const cells = [
+      { ...question('cell-1', 'dynamic-matrix', FormQuestionTypesEnum.Matrix_MultiShortText), isRequired: false },
+      { ...question('cell-2', 'dynamic-matrix', FormQuestionTypesEnum.Matrix_MultiNumeric), isRequired: false },
+      { ...question('cell-3', 'dynamic-matrix', FormQuestionTypesEnum.Matrix_MultiShortText), isRequired: false },
+      { ...question('cell-4', 'dynamic-matrix', FormQuestionTypesEnum.Matrix_MultiNumeric), isRequired: false },
+    ] as unknown as QuestionModel[];
+    const tree = buildRetailAuditChildTree(root, [matrix, ...cells]);
+    const answered = updateRetailAuditChildAnswer(tree, 'cell-1-form', 'value');
+    expect(validateRetailAuditChildTree(answered)).toBe(true);
+  });
+
   it('supports source-verified Matrix_Dynamic cell answer types', () => {
     const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
     const numeric = question('numeric-cell', 'retail', FormQuestionTypesEnum.Matrix_MultiNumeric);
