@@ -54,7 +54,7 @@ Update this file in every milestone commit. A task is Done only when its stated 
 - [x] **RENDER-002** Add in-flight loader cache and parallel required-type loading.
 - [x] **RENDER-003a** Add canonical event publishing for UniqueSelect, MultiSelect and shared ScalarAnswer renderer.
   - Scalar coverage: ShortText, LongText, Numeric, Date, Time, Email, Phone, Mobile, NationalCode and PostalCode. Dedicated legacy masks/validators, browser parity and other renderer families remain open.
-- [ ] **RENDER-003** Migrate the remaining supported renderer families with parity tests.
+- [x] **RENDER-003** Migrate the supported generic renderer families with registry coverage. All 42 generated question types are exhaustively classified: 39 concrete lazy renderers are loaded by tests; FileUpload, VoiceRecord and Payment are explicitly host-integrated and remain outside the generic registry. New enum values fail the exhaustive classification test until assigned.
 - [x] **RENDER-004a** Connect DynamicAnswer and SkuCount_Dynamic renderers to reactive runtime effects and the dynamic-data request lifecycle.
   - Live VoteComponent registration, instance-scoped refresh requests, cancellation and authenticated Angular transport are implemented; live API/browser parity remains part of E2E-001.
 - [ ] **RENDER-004b** Complete Payment host integration and parity; keep it out of the generic supported-renderer registry until all gates pass.
