@@ -109,7 +109,7 @@ export class RuntimeSubmissionCoordinator {
       const response = await firstValueFrom(this.send(build.payload.dto));
       // ABP may return HTTP 200 with success=false. Preserve the complete
       // backend error instead of reducing it to a message-only Error.
-      if (response?.success === false) {
+      if (response?.success === false || hasAbpBusinessError(response?.error)) {
         const error = createBusinessFailure(response);
         this.invokeHook(hooks.onError, [error], hooks.onCallbackError);
         return { status: 'failed', build, error, response };
@@ -158,6 +158,12 @@ export class RuntimeSubmissionCoordinator {
       try { reporter?.(error); } catch { /* A diagnostic callback must not change the API outcome. */ }
     }
   }
+}
+
+function hasAbpBusinessError(error: AbpErrorPayload | null | undefined): boolean {
+  return error !== null && error !== undefined && typeof error === 'object' &&
+    (typeof error.message === 'string' || typeof error.code === 'string' ||
+      typeof error.code === 'number' || Array.isArray(error.validationErrors));
 }
 
 function createBusinessFailure(response: RuntimeSubmissionApiResponse): RuntimeSubmissionError {
