@@ -4,6 +4,7 @@ import type { AnswerValue } from '../../runtime/state/answer-state.types';
 import { validateScalarAnswer } from '../../runtime/validation/scalar-answer-rules';
 import { parseSurveyLocationAnswer } from '../Location/location-answer';
 import { buildMatrixDynamicLayout } from '../MatrixDynamic/matrix-dynamic-layout';
+import { validateDynamicSkuSelection, type DynamicSkuItemState } from '../../runtime/data/dynamic-data-question-runtime';
 
 export interface RetailAuditChildOption {
   readonly id: string;
@@ -19,6 +20,7 @@ export interface RetailAuditChildNode {
   readonly title: string;
   readonly questionType?: FormQuestionTypesEnum;
   readonly matrixParts?: number | null;
+  readonly dynamicDataUniqueId?: string | null;
   readonly isRequired: boolean;
   readonly minimumAnswer?: number;
   readonly maximumAnswer?: number;
@@ -108,6 +110,7 @@ export function buildRetailAuditChildTree(
       title: projectedText(formulaProjection?.questionTitles, question.uniqueIdPerForm, question.uniqueId) ?? question.effectiveTitle?.() ?? question.title ?? '',
       questionType: question.questionType,
       matrixParts: question.matrixParts,
+      dynamicDataUniqueId: question.dynamicDataUniqueId,
       isRequired: question.isRequired === true,
       minimumAnswer: toOptionalFiniteNumber(question.minimumAnswer) ?? defaultMinimum(question.questionType),
       maximumAnswer: toOptionalFiniteNumber(question.maximumAnswer) ?? defaultMaximum(question.questionType),
@@ -186,6 +189,7 @@ export function isRetailAuditChildEditorSupported(node: RetailAuditChildNode): b
   return CONTAINER_TYPES.has(node.questionType as FormQuestionTypesEnum) ||
     CHOICE_TYPES.has(node.questionType as FormQuestionTypesEnum) ||
     node.questionType === FormQuestionTypesEnum.SkuCount ||
+    node.questionType === FormQuestionTypesEnum.SkuCount_Dynamic ||
     node.questionType === FormQuestionTypesEnum.Location ||
     SCALAR_TYPES.has(node.questionType as FormQuestionTypesEnum);
 }
@@ -213,6 +217,29 @@ export interface RetailAuditSkuCountRow {
 
 export function isRetailAuditChildSkuCount(node: RetailAuditChildNode): boolean {
   return node.questionType === FormQuestionTypesEnum.SkuCount;
+}
+
+export function isRetailAuditChildDynamicSkuCount(node: RetailAuditChildNode): boolean {
+  return node.questionType === FormQuestionTypesEnum.SkuCount_Dynamic;
+}
+
+export function getRetailAuditDynamicSkuRows(node: RetailAuditChildNode): readonly DynamicSkuItemState[] {
+  if (!Array.isArray(node.answer)) return Object.freeze([]);
+  return Object.freeze(node.answer.filter(isRecord).map(item => {
+    const quantity = Number(item['quantity']);
+    const total = item['total'] === null || item['total'] === undefined || item['total'] === ''
+      ? null : Number(item['total']);
+    const history = Array.isArray(item['history'])
+      ? item['history'].filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
+      : [];
+    return Object.freeze({
+      ...cloneFrozenJson(item),
+      quantity: Number.isFinite(quantity) && quantity > 0 ? quantity : 1,
+      total: total !== null && Number.isFinite(total) ? total : null,
+      history: Object.freeze(history),
+      dynamicDataUniqueId: node.dynamicDataUniqueId ?? '',
+    }) as unknown as DynamicSkuItemState;
+  }));
 }
 
 /** Mirrors the archived SkuCount initialization without mutating the child definition. */
@@ -319,6 +346,13 @@ function isNodeValid(node: RetailAuditChildNode): boolean {
   if (node.questionChilds.length > 0 || CONTAINER_TYPES.has(node.questionType as FormQuestionTypesEnum)) return true;
   if (node.questionType === FormQuestionTypesEnum.Location) {
     return isEmpty(node.answer) ? !node.isRequired : parseSurveyLocationAnswer(node.answer) !== null;
+  }
+  if (node.questionType === FormQuestionTypesEnum.SkuCount_Dynamic) {
+    if (isEmpty(node.answer)) return !node.isRequired;
+    if (!Array.isArray(node.answer) || node.answer.some(item => !isRecord(item))) return false;
+    const rows = getRetailAuditDynamicSkuRows(node);
+    const validation = validateDynamicSkuSelection(rows, node.isRequired);
+    return validation === null;
   }
   if (node.questionType === FormQuestionTypesEnum.SkuCount) {
     if (isEmpty(node.answer)) return !node.isRequired;
