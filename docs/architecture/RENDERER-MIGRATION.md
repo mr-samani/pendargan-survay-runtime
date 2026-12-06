@@ -10,7 +10,7 @@
 - **Location:** validated manual latitude/longitude/zoom entry, browser geolocation and the archived `latitude,longitude,zoom` answer serialization.
 - **Captcha:** BotDetect HTML/script challenge loading, challenge ID extraction, server-side validation endpoint and canonical answer serialization containing both `answer` (validation GUID) and `validationKey`.
 - **Matrix_Dynamic:** row-major layout, supported cell controls, row/column visibility, per-form child identity checks, cell-level required/numeric validation and reactive formula-driven option-title interpolation.
-- **RetailAudit:** product-local answer/formula context, dynamic field namespacing, per-product `retaliVariables`, computed child variable persistence, active visibility/EndForm projection and source-aligned numeric/choice child controls.
+- **RetailAudit:** product-local answer/formula context, dynamic field namespacing, per-product `retaliVariables`, computed child variable persistence, active visibility/EndForm projection and source-aligned numeric/choice child controls. DynamicAnswer children now use the authenticated dynamic-data request/controller lifecycle, including restored selection, filter refresh, search, selection, optional clearing and required-answer validation.
 - **Submission:** final and policy-gated temporary controls, partial-payment orchestration, complete final/temporary/partial JSON goldens, best-effort ExpressionTracker after accepted final/partial saves, and structured ABP error display.
 
 ## Known parity limits
@@ -28,3 +28,8 @@
 Latest verified CI: [run 46257372968](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/46257372968) — production build and bundle attribution passed; 84 test files, 557 tests passed, 1 skipped; small/medium/large runtime profiles passed.
 
 Chromium E2E, live CDN/Voice staging and import-chain tracing remain deferred per owner direction.
+
+
+## RetailAudit child-renderer boundary
+
+The product editor supports scalar, choice/image-choice, Emoji, Rating, HasPriority, static/dynamic SKU, Chart, Location, Matrix, Matrix_Dynamic, Group and DynamicAnswer children. Save is deliberately blocked when a visible child has no concrete editor. FileUpload, VoiceRecord, Payment, Captcha, HtmlFrame, RecordsOtherForms and OpenPopUpSection remain host-bound gaps in the nested product editor; they must be integrated with their respective upload, recorder, payment, CAPTCHA, content, cross-form and navigation contracts before being advertised as supported. The generic question registry must not be used as a substitute for these product-scoped contracts.
