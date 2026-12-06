@@ -240,6 +240,21 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   matrixColumns(node: RetailAuditChildNode): readonly RetailAuditChildNode['options'][number][] {
     return this.matrixRows(node)[0]?.options.filter(option => option.visible) ?? [];
   }
+  matrixRowOptions(node: RetailAuditChildNode): readonly RetailAuditChildNode['options'][number][] {
+    return node.options.filter(option => option.visible);
+  }
+  matrixGroups(node: RetailAuditChildNode): readonly (readonly RetailAuditChildNode[])[] {
+    const rows = this.matrixRows(node);
+    const width = node.matrixParts === 2 ? 2 : 1;
+    const groups: RetailAuditChildNode[][] = [];
+    for (let index = 0; index + width <= rows.length; index += width) {
+      groups.push(rows.slice(index, index + width));
+    }
+    return groups;
+  }
+  matrixGroupTitle(group: readonly RetailAuditChildNode[]): string {
+    return group.map(node => node.title).filter(Boolean).join(' / ');
+  }
   matrixCellOption(node: RetailAuditChildNode, optionId: string): RetailAuditChildNode['options'][number] | undefined {
     return node.options.find(option => option.id === optionId);
   }
