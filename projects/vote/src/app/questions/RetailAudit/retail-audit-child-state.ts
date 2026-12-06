@@ -331,8 +331,42 @@ export function isRetailAuditChildInputType(node: RetailAuditChildNode): 'number
   }
 }
 
+/** Reject malformed static/dynamic matrix definitions before their cells can be edited or saved. */
+export function isRetailAuditChildTreeStructurallyValid(nodes: readonly RetailAuditChildNode[]): boolean {
+  const visit = (node: RetailAuditChildNode): boolean => {
+    if (node.questionType === FormQuestionTypesEnum.Matrix_Dynamic) {
+      const layout = buildMatrixDynamicLayout(node.questionChilds.map(child => ({
+        uniqueId: child.sourceId,
+        uniqueIdPerForm: child.questionId,
+        title: child.title,
+      })), node.matrixParts);
+      if (!layout.isValid) return false;
+    }
+    if (node.questionType === FormQuestionTypesEnum.Matrix) {
+      const width = node.matrixParts === 2 ? 2 : 1;
+      const children = node.questionChilds;
+      if (children.length < width || children.length % width !== 0) return false;
+      if (children.some(child =>
+        child.questionType !== FormQuestionTypesEnum.Matrix_Radio &&
+        child.questionType !== FormQuestionTypesEnum.Matrix_Checkbox)) return false;
+      const columnCounts = Array.from({ length: width }, (_, side) =>
+        children[side]?.options.length ?? -1);
+      for (let index = 0; index < children.length; index++) {
+        const child = children[index];
+        const side = index % width;
+        if (child.options.length !== columnCounts[side]) return false;
+        const ids = child.options.map(option => option.id);
+        if (ids.some(id => !id) || new Set(ids).size !== ids.length) return false;
+      }
+    }
+    return node.questionChilds.every(visit);
+  };
+  return nodes.every(visit);
+}
+
 /** undefined preserves the legacy state for a product on which no child answer was entered. */
 export function validateRetailAuditChildTree(nodes: readonly RetailAuditChildNode[]): boolean | undefined {
+  if (!isRetailAuditChildTreeStructurallyValid(nodes)) return false;
   if (!nodes.some(hasAnyAnswer)) {
     const hasRequiredLeaf = nodes.some(hasRequiredLeafQuestion);
     return hasRequiredLeaf && nodes.every(isNodeValid) ? true : undefined;
