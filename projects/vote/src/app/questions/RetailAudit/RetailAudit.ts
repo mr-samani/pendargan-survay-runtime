@@ -46,6 +46,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   private readonly dynamicSkuControllers = new Map<string, DynamicDataRendererController>();
   private readonly dynamicSkuSubscriptions = new Map<string, Subscription>();
   private readonly dynamicSkuFilters = new Map<string, string>();
+  private readonly dynamicSkuSecondaryFilters = new Map<string, string>();
 
   readonly snapshot = signal<DynamicDataRendererSnapshot | null>(null);
   readonly searchText = signal('');
@@ -88,9 +89,11 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
           this.dynamicSkuControllers.get(row.node.questionId)?.refreshFilter(filter);
         }
         if (childQuestion?.dontShowAllWithoutSearch === true) {
-          this.dynamicSkuControllers.get(row.node.questionId)?.refreshSecondaryFilter(
-            childQuestion.effectiveSecondaryFieldValueFilter(),
-          );
+          const secondaryFilter = childQuestion.effectiveSecondaryFieldValueFilter();
+          if (secondaryFilter !== this.dynamicSkuSecondaryFilters.get(row.node.questionId)) {
+            this.dynamicSkuSecondaryFilters.set(row.node.questionId, secondaryFilter);
+            this.dynamicSkuControllers.get(row.node.questionId)?.refreshSecondaryFilter(secondaryFilter);
+          }
         }
       }
       const product = this.snapshot()?.selectedRetailAuditItems.find(item => item.retailAuditItemId === activeEditor.itemId);
@@ -300,6 +303,8 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
       }, answer => this.updateDraft(node.questionId, answer as readonly DynamicSkuItemState[] as unknown as AnswerValue, []));
       this.dynamicSkuControllers.set(node.questionId, controller);
       this.dynamicSkuFilters.set(node.questionId, question.effectiveFieldValueFilter());
+      this.dynamicSkuSecondaryFilters.set(node.questionId,
+        question.dontShowAllWithoutSearch === true ? question.effectiveSecondaryFieldValueFilter() : '');
       const subscription = controller.snapshot$.subscribe(state => {
         this.dynamicSkuSnapshots.update(current => ({ ...current, [node.questionId]: state }));
       });
@@ -312,6 +317,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     this.dynamicSkuSubscriptions.clear();
     this.dynamicSkuControllers.clear();
     this.dynamicSkuFilters.clear();
+    this.dynamicSkuSecondaryFilters.clear();
     this.dynamicSkuSnapshots.set({});
     this.dynamicSkuSearchValues.set({});
   }
