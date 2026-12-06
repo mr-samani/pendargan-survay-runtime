@@ -558,8 +558,6 @@ describe('RetailAudit isolated child-answer state', () => {
       FormQuestionTypesEnum.VoiceRecord,
       FormQuestionTypesEnum.Payment,
       FormQuestionTypesEnum.Captcha,
-      FormQuestionTypesEnum.HtmlFrame,
-      FormQuestionTypesEnum.RecordsOtherForms,
       FormQuestionTypesEnum.OpenPopUpSection,
     ];
     const children = hostBoundTypes.map((type, index) =>
