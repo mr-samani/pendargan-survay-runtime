@@ -7,7 +7,7 @@ import type { QuestionModel } from '../models/question';
 import type { AnswerValue } from '../../runtime/state/answer-state.types';
 import { DynamicDataHttpLoader, type DynamicDataOption } from '../../runtime/data/dynamic-data-http-loader';
 import { DynamicDataRendererController, type DynamicDataRendererSnapshot } from '../../runtime/data/dynamic-data-renderer-controller';
-import type { RetailAuditItemState } from '../../runtime/data/dynamic-data-question-runtime';
+import type { DynamicSkuItemState, RetailAuditItemState } from '../../runtime/data/dynamic-data-question-runtime';
 import { createRetailAuditProductFormulaContext, type RetailAuditFormulaChildAnswer } from '../../runtime/session/retail-audit-product-formula-context';
 import { resolveSurveyVisibility } from '../../runtime/visibility/visibility-engine';
 import { resolveLegacyGlobalVariableText } from '../../runtime/session/legacy-global-variable-text';
@@ -15,7 +15,8 @@ import { DynamicDataRefreshCoordinator } from '../../runtime/data/dynamic-data-r
 import {
   buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditPersistedVariables, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildChoice,
   isRetailAuditChildEditorSupported, isRetailAuditChildInputType, isRetailAuditChildLongText, isRetailAuditChildLocation,
-  isRetailAuditChildSkuCount, getRetailAuditSkuCountRows, updateRetailAuditSkuCountRows,
+  isRetailAuditChildSkuCount, getRetailAuditSkuCountRows, isRetailAuditChildDynamicSkuCount,
+  getRetailAuditDynamicSkuRows, updateRetailAuditSkuCountRows,
   isRetailAuditChildMultiChoice, isRetailAuditChildPriority, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
   type RetailAuditChildNode,
   type RetailAuditChildFormulaProjection,
@@ -42,6 +43,9 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   private lastFieldFilter = '';
   private readonly controllerVersion = signal(0);
   private editorDraftValue: readonly RetailAuditChildNode[] | null = null;
+  private readonly dynamicSkuControllers = new Map<string, DynamicDataRendererController>();
+  private readonly dynamicSkuSubscriptions = new Map<string, Subscription>();
+  private readonly dynamicSkuFilters = new Map<string, string>();
 
   readonly snapshot = signal<DynamicDataRendererSnapshot | null>(null);
   readonly searchText = signal('');
@@ -49,6 +53,8 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   readonly activeEditor = signal<{ readonly itemId: string; readonly title: string } | null>(null);
   readonly editorDraft = signal<readonly RetailAuditChildNode[] | null>(null);
   readonly editorFormulaProjection = signal<RetailAuditChildFormulaProjection | null>(null);
+  readonly dynamicSkuSnapshots = signal<Readonly<Record<string, DynamicDataRendererSnapshot>>>({});
+  readonly dynamicSkuSearchValues = signal<Readonly<Record<string, string>>>({});
   readonly editorRows = computed(() => flattenRetailAuditChildRows(this.editorDraft() ?? []));
   readonly editorCanSave = computed(() => this.editorRows().every((row) =>
     isRetailAuditChildEditorSupported(row.node)) &&
@@ -73,6 +79,20 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
       this.controller.refreshFilter(fieldFilter);
     }
     if (activeEditor && this.editorDraftValue) {
+      for (const row of flattenRetailAuditChildRows(this.editorDraftValue)) {
+        if (!isRetailAuditChildDynamicSkuCount(row.node)) continue;
+        const childQuestion = this.findChildQuestion(row.node);
+        const filter = childQuestion?.effectiveFieldValueFilter() ?? '';
+        if (filter !== this.dynamicSkuFilters.get(row.node.questionId)) {
+          this.dynamicSkuFilters.set(row.node.questionId, filter);
+          this.dynamicSkuControllers.get(row.node.questionId)?.refreshFilter(filter);
+        }
+        if (childQuestion?.dontShowAllWithoutSearch === true) {
+          this.dynamicSkuControllers.get(row.node.questionId)?.refreshSecondaryFilter(
+            childQuestion.effectiveSecondaryFieldValueFilter(),
+          );
+        }
+      }
       const product = this.snapshot()?.selectedRetailAuditItems.find(item => item.retailAuditItemId === activeEditor.itemId);
       const formula = product ? this.projectProductFormula(question, product, this.editorDraftValue) : undefined;
       this.editorFormulaProjection.set(formula ?? null);
@@ -117,8 +137,10 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     this.activeEditor.set({ itemId: item.retailAuditItemId, title: item.answerTitle ?? '' });
     this.editorDraftValue = children;
     this.editorDraft.set(children);
+    this.bindDynamicSkuChildren(children);
   }
   cancelEditor(): void {
+    this.disposeDynamicSkuChildren();
     this.activeEditor.set(null);
     this.editorDraftValue = null;
     this.editorDraft.set(null);
@@ -214,6 +236,85 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   isLocation(node: RetailAuditChildNode): boolean { return isRetailAuditChildLocation(node); }
   isSkuCount(node: RetailAuditChildNode): boolean { return isRetailAuditChildSkuCount(node); }
   skuCountRows(node: RetailAuditChildNode) { return getRetailAuditSkuCountRows(node); }
+
+  isDynamicSkuCount(node: RetailAuditChildNode): boolean { return isRetailAuditChildDynamicSkuCount(node); }
+  dynamicSkuSnapshot(questionId: string): DynamicDataRendererSnapshot | undefined {
+    return this.dynamicSkuSnapshots()[questionId];
+  }
+  dynamicSkuSearchValue(questionId: string): string {
+    return this.dynamicSkuSearchValues()[questionId] ?? '';
+  }
+  searchDynamicSku(node: RetailAuditChildNode, value: string): void {
+    if (this.disabled()) return;
+    this.dynamicSkuSearchValues.update(current => ({ ...current, [node.questionId]: value }));
+    this.dynamicSkuControllers.get(node.questionId)?.search(value,
+      this.findChildQuestion(node)?.effectiveFieldValueFilter() ?? '');
+  }
+  addDynamicSku(node: RetailAuditChildNode, option: DynamicDataOption): void {
+    if (this.disabled()) return;
+    this.dynamicSkuControllers.get(node.questionId)?.addSku(option);
+  }
+  removeDynamicSku(node: RetailAuditChildNode, id: string | number): void {
+    if (this.disabled()) return;
+    this.dynamicSkuControllers.get(node.questionId)?.removeSku(id);
+  }
+  setDynamicSkuTotal(node: RetailAuditChildNode, id: string | number, raw: string): void {
+    const total = raw.trim() === '' ? null : Number(raw);
+    if (total !== null && (!Number.isFinite(total) || total < 0)) return;
+    this.dynamicSkuControllers.get(node.questionId)?.setSkuTotal(id, total);
+  }
+  setDynamicSkuQuantity(node: RetailAuditChildNode, id: string | number, raw: string): void {
+    const quantity = Number(raw);
+    if (!Number.isFinite(quantity) || quantity <= 0) return;
+    this.dynamicSkuControllers.get(node.questionId)?.setSkuQuantity(id, quantity);
+  }
+  adjustDynamicSku(node: RetailAuditChildNode, id: string | number, direction: -1 | 1): void {
+    const controller = this.dynamicSkuControllers.get(node.questionId);
+    if (!controller) return;
+    if (direction > 0) controller.incrementSku(id);
+    else controller.decrementSku(id);
+  }
+  private findChildQuestion(node: RetailAuditChildNode): QuestionModel | undefined {
+    return this.vote.questions.find(question =>
+      question.uniqueIdPerForm === node.questionId || question.uniqueId === node.sourceId);
+  }
+  private bindDynamicSkuChildren(nodes: readonly RetailAuditChildNode[]): void {
+    this.disposeDynamicSkuChildren();
+    const instanceId = this.vote.activeRuntimeAnswerInstanceId();
+    for (const node of flattenRetailAuditChildRows(nodes).map(row => row.node)) {
+      if (!isRetailAuditChildDynamicSkuCount(node)) continue;
+      const question = this.findChildQuestion(node);
+      const registration = question
+        ? this.refreshCoordinator.registerQuestion(question, this.vote.formGuid ?? '')
+        : undefined;
+      if (!question || !registration || registration.mode !== 'sku-initial-list') continue;
+      const initialRows = getRetailAuditDynamicSkuRows(node);
+      const controller = new DynamicDataRendererController(this.loader, this.refreshCoordinator, {
+        instanceId,
+        registration,
+        initialSkuAnswers: initialRows,
+        showAdvanceButtons: question.settings?.['skuAdvanceButtons'] === true,
+        initialFieldValueFilter: question.effectiveFieldValueFilter(),
+        initialSecondaryFieldValueFilter: question.dontShowAllWithoutSearch === true
+          ? question.effectiveSecondaryFieldValueFilter() : '',
+      }, answer => this.updateDraft(node.questionId, answer as readonly DynamicSkuItemState[] as unknown as AnswerValue, []));
+      this.dynamicSkuControllers.set(node.questionId, controller);
+      this.dynamicSkuFilters.set(node.questionId, question.effectiveFieldValueFilter());
+      const subscription = controller.snapshot$.subscribe(state => {
+        this.dynamicSkuSnapshots.update(current => ({ ...current, [node.questionId]: state }));
+      });
+      this.dynamicSkuSubscriptions.set(node.questionId, subscription);
+      controller.initialize();
+    }
+  }
+  private disposeDynamicSkuChildren(): void {
+    for (const subscription of this.dynamicSkuSubscriptions.values()) subscription.unsubscribe();
+    this.dynamicSkuSubscriptions.clear();
+    this.dynamicSkuControllers.clear();
+    this.dynamicSkuFilters.clear();
+    this.dynamicSkuSnapshots.set({});
+    this.dynamicSkuSearchValues.set({});
+  }
   updateSkuCountTotal(questionId: string, optionId: string, raw: string): void {
     const node = this.editorRows().find((row) => row.node.questionId === questionId)?.node;
     if (!node) return;
