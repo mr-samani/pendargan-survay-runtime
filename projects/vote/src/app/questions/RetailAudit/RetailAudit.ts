@@ -13,7 +13,7 @@ import { resolveSurveyVisibility } from '../../runtime/visibility/visibility-eng
 import { resolveLegacyGlobalVariableText } from '../../runtime/session/legacy-global-variable-text';
 import { DynamicDataRefreshCoordinator } from '../../runtime/data/dynamic-data-refresh-coordinator';
 import { projectSurveyChartRows, readSurveyChartSettings, type SurveyChartRow } from '../Chart/chart-data';
-import { buildMatrixDynamicLayout } from '../MatrixDynamic/matrix-dynamic-layout';
+import { buildMatrixDynamicLayout, projectVisibleMatrixDynamicLayout } from '../MatrixDynamic/matrix-dynamic-layout';
 import {
   buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditPersistedVariables, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildChoice,
   isRetailAuditChildEditorSupported, isRetailAuditChildInputType, isRetailAuditChildLongText, isRetailAuditChildLocation,
@@ -229,6 +229,10 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   }
   matrixCellOption(node: RetailAuditChildNode, optionId: string): RetailAuditChildNode['options'][number] | undefined {
     return node.options.find(option => option.id === optionId);
+  }
+  matrixDynamicVisibleLayout(node: RetailAuditChildNode) {
+    return projectVisibleMatrixDynamicLayout(this.matrixDynamicLayout(node), child =>
+      child.isActive && child.isVisible && !child.dontShow && !child.endForm);
   }
   matrixDynamicLayout(node: RetailAuditChildNode) {
     return buildMatrixDynamicLayout(node.questionChilds.map(child => ({
