@@ -208,6 +208,7 @@ export function isRetailAuditChildEditorSupported(node: RetailAuditChildNode): b
     node.questionType === FormQuestionTypesEnum.DynamicAnswer ||
     node.questionType === FormQuestionTypesEnum.HtmlFrame ||
     node.questionType === FormQuestionTypesEnum.RecordsOtherForms ||
+    node.questionType === FormQuestionTypesEnum.Captcha ||
     node.questionType === FormQuestionTypesEnum.Chart ||
     node.questionType === FormQuestionTypesEnum.Location ||
     SCALAR_TYPES.has(node.questionType as FormQuestionTypesEnum);
@@ -256,6 +257,10 @@ export function isRetailAuditChildHtmlFrame(node: RetailAuditChildNode): boolean
 
 export function isRetailAuditChildRecordsOtherForms(node: RetailAuditChildNode): boolean {
   return node.questionType === FormQuestionTypesEnum.RecordsOtherForms;
+}
+
+export function isRetailAuditChildCaptcha(node: RetailAuditChildNode): boolean {
+  return node.questionType === FormQuestionTypesEnum.Captcha;
 }
 
 export function getRetailAuditDynamicSkuRows(node: RetailAuditChildNode): readonly DynamicSkuItemState[] {
@@ -415,6 +420,13 @@ function isNodeValid(node: RetailAuditChildNode): boolean {
     if (!layout.isValid) return false;
   }
   if (node.questionChilds.length > 0 || CONTAINER_TYPES.has(node.questionType as FormQuestionTypesEnum)) return true;
+  if (node.questionType === FormQuestionTypesEnum.Captcha) {
+    if (isEmpty(node.answer)) return !node.isRequired;
+    if (node.answer === null || typeof node.answer !== 'object' || Array.isArray(node.answer)) return false;
+    const captcha = node.answer as Readonly<Record<string, unknown>>;
+    return typeof captcha['answer'] === 'string' && captcha['answer'].trim().length > 0 &&
+      typeof captcha['validationKey'] === 'string' && captcha['validationKey'].trim().length > 0;
+  }
   if (node.questionType === FormQuestionTypesEnum.Location) {
     return isEmpty(node.answer) ? !node.isRequired : parseSurveyLocationAnswer(node.answer) !== null;
   }
