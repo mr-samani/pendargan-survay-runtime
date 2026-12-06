@@ -7,7 +7,7 @@ import {
   isRetailAuditChildInputType, isRetailAuditChildPriority, isRetailAuditChildSkuCount, isRetailAuditChildLocation,
   getRetailAuditSkuCountRows, getRetailAuditDynamicSkuRows, isRetailAuditChildDynamicSkuCount,
   isRetailAuditChildChart,
-  updateRetailAuditSkuCountRows, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
+  updateRetailAuditSkuCountRows, updateRetailAuditChildAnswer, validateRetailAuditChildTree, isRetailAuditChildTreeStructurallyValid,
 } from './retail-audit-child-state';
 function question(uniqueId: string, parentUniqueId: string | null, questionType: FormQuestionTypesEnum): QuestionModel {
   return {
@@ -572,6 +572,52 @@ describe('RetailAudit isolated child-answer state', () => {
       selectedOptionIds: ['option-form', 'option-form'],
     }]);
     expect(validateRetailAuditChildTree(tree)).toBe(false);
+  });
+
+  it('validates static Matrix row structure and aligns cells by column position, not option IDs', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const matrix = { ...question('matrix', 'retail', FormQuestionTypesEnum.Matrix), matrixParts: 1 } as unknown as QuestionModel;
+    const rowA = {
+      ...question('row-a', 'matrix', FormQuestionTypesEnum.Matrix_Radio),
+      questionOptions: [
+        { uniqueId: 'a-1', uniqueIdPerForm: 'a-1-form', title: 'Yes' },
+        { uniqueId: 'a-2', uniqueIdPerForm: 'a-2-form', title: 'No' },
+      ],
+    } as unknown as QuestionModel;
+    const rowB = {
+      ...question('row-b', 'matrix', FormQuestionTypesEnum.Matrix_Checkbox),
+      questionOptions: [
+        { uniqueId: 'b-1', uniqueIdPerForm: 'b-1-form', title: 'Yes' },
+        { uniqueId: 'b-2', uniqueIdPerForm: 'b-2-form', title: 'No' },
+      ],
+    } as unknown as QuestionModel;
+    const tree = buildRetailAuditChildTree(root, [matrix, rowA, rowB]);
+    expect(isRetailAuditChildTreeStructurallyValid(tree)).toBe(true);
+    expect(validateRetailAuditChildTree(tree)).toBeUndefined();
+
+    const malformedRow = { ...rowB, questionOptions: [rowB.questionOptions[0]] } as unknown as QuestionModel;
+    const malformed = buildRetailAuditChildTree(root, [matrix, rowA, malformedRow]);
+    expect(isRetailAuditChildTreeStructurallyValid(malformed)).toBe(false);
+    expect(validateRetailAuditChildTree(malformed)).toBe(false);
+  });
+
+  it('rejects incomplete two-dimensional static Matrix pairs', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const matrix = { ...question('matrix-2d', 'retail', FormQuestionTypesEnum.Matrix), matrixParts: 2 } as unknown as QuestionModel;
+    const first = {
+      ...question('first', 'matrix-2d', FormQuestionTypesEnum.Matrix_Radio),
+      questionOptions: [{ uniqueId: 'first-option', uniqueIdPerForm: 'first-option-form', title: 'A' }],
+    } as unknown as QuestionModel;
+    const second = {
+      ...question('second', 'matrix-2d', FormQuestionTypesEnum.Matrix_Checkbox),
+      questionOptions: [{ uniqueId: 'second-option', uniqueIdPerForm: 'second-option-form', title: 'B' }],
+    } as unknown as QuestionModel;
+    const valid = buildRetailAuditChildTree(root, [matrix, first, second]);
+    expect(isRetailAuditChildTreeStructurallyValid(valid)).toBe(true);
+
+    const incomplete = buildRetailAuditChildTree(root, [matrix, first]);
+    expect(isRetailAuditChildTreeStructurallyValid(incomplete)).toBe(false);
+    expect(validateRetailAuditChildTree(incomplete)).toBe(false);
   });
 
 });
