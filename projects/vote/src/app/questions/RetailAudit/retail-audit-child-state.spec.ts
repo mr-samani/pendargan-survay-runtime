@@ -368,7 +368,10 @@ describe('RetailAudit isolated child-answer state', () => {
       answer: [{ questionOptionUniqueId: 'sku-a-form', answerTitle: 'SKU A', total: 2 }],
       questionOptions: [{ uniqueId: 'sku-a', uniqueIdPerForm: 'sku-a-form', title: 'SKU A' }],
     } as unknown as QuestionModel;
-    const tree = buildRetailAuditChildTree(root, [sku]);
+    const tree = buildRetailAuditChildTree(root, [sku], [{
+      questionId: 'sku-form',
+      answer: [{ questionOptionUniqueId: 'sku-a-form', answerTitle: 'SKU A', total: 2 }],
+    }]);
     expect(getRetailAuditSkuCountRows(tree[0])[0]).toMatchObject({
       quantity: 1,
       history: [],
