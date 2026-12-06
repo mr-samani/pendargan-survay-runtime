@@ -161,6 +161,31 @@ describe('SurveyFileUploadCoordinator', () => {
     coordinator.dispose();
   });
 
+  it('isolates RetailAudit voice recordings and submission references by product instance', () => {
+    const { coordinator, transport } = setup();
+    const recording = {
+      blob: new Blob(['voice'], { type: 'audio/ogg' }),
+      file: new File(['voice'], 'ignored.ogg'),
+      mimeType: 'audio/ogg',
+      durationMs: 500,
+    };
+    const first = coordinator.uploadVoice(recording, { uniqueId: 'voice-token-1' }, 'product-1');
+    const second = coordinator.uploadVoice(recording, { uniqueId: 'voice-token-2' }, 'product-2');
+    transport.calls[0].callbacks.onSuccess({ fileid: '101', fileidunique: 'voice-product-1' });
+    transport.calls[1].callbacks.onSuccess({ fileid: '202', fileidunique: 'voice-product-2' });
+
+    expect(coordinator.getVoiceStates('product-1').map(state => state.uploadId)).toEqual([first.uploadId]);
+    expect(coordinator.getVoiceStates('product-2').map(state => state.uploadId)).toEqual([second.uploadId]);
+    expect(coordinator.getVoiceSubmissionReference('product-1')).toEqual({
+      fileId: 101, fileUniqueId: 'voice-product-1',
+    });
+    expect(coordinator.getVoiceSubmissionReference('product-2')).toEqual({
+      fileId: 202, fileUniqueId: 'voice-product-2',
+    });
+    expect(coordinator.retainLatestVoiceUpload(second.uploadId, 'product-2')).toEqual([]);
+    coordinator.dispose();
+  });
+
   it('rejects unknown question IDs and use after disposal', () => {
     const { coordinator } = setup();
     expect(() => coordinator.upload('missing', new File(['x'], 'x.pdf'))).toThrowError(
