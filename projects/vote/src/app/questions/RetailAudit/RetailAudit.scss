@@ -113,3 +113,11 @@
 .dynamic-sku-row output { min-width:3ch; font-variant-numeric:tabular-nums; text-align:center; }
 .dynamic-sku-row small { flex-basis:100%; color:var(--muted-color,#64748b); }
 .dynamic-sku-total { justify-self:end; font-variant-numeric:tabular-nums; }
+
+
+.retail-chart-child { display:grid; gap:8px; min-width:0; }
+.retail-chart-data { display:grid; gap:7px; min-width:0; }
+.retail-chart-row { display:grid; grid-template-columns:minmax(7rem,.35fr) minmax(0,1fr); gap:12px; padding:8px; border:1px solid var(--input-border,#cbd5e1); border-radius:8px; }
+.retail-chart-row > div { display:flex; flex-wrap:wrap; gap:8px 16px; min-width:0; }
+.retail-chart-row span { display:inline-flex; flex-wrap:wrap; gap:4px; font-variant-numeric:tabular-nums; }
+@media(max-width:480px) { .retail-chart-row { grid-template-columns:1fr; gap:5px; } }
