@@ -511,6 +511,27 @@ describe('RetailAudit isolated child-answer state', () => {
     expect(isRetailAuditChildEditorSupported(unsupported)).toBe(false);
   });
 
+  it('fails closed for RetailAudit child controls that require unavailable host-specific editors', () => {
+    const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
+    const hostBoundTypes = [
+      FormQuestionTypesEnum.FileUpload,
+      FormQuestionTypesEnum.VoiceRecord,
+      FormQuestionTypesEnum.Payment,
+      FormQuestionTypesEnum.Captcha,
+      FormQuestionTypesEnum.HtmlFrame,
+      FormQuestionTypesEnum.RecordsOtherForms,
+      FormQuestionTypesEnum.OpenPopUpSection,
+    ];
+    const children = hostBoundTypes.map((type, index) =>
+      question('host-bound-' + index, 'retail', type),
+    );
+    const tree = buildRetailAuditChildTree(root, children);
+    expect(tree.map(isRetailAuditChildEditorSupported)).toEqual(hostBoundTypes.map(() => false));
+    expect(isRetailAuditChildTreeStructurallyValid(tree)).toBe(true);
+    // The UI's editorCanSave gate combines structural validity with renderer support.
+    expect(tree.every(isRetailAuditChildEditorSupported)).toBe(false);
+  });
+
   it('normalizes missing advanced SkuCount quantity and history fields on restore', () => {
     const root = question('retail', null, FormQuestionTypesEnum.RetailAudit);
     const sku = {
