@@ -6,4 +6,4 @@ export * from './survey-file-upload-coordinator';
 export * from './survey-file-transfer-host';
 export * from './legacy-voice-cleanup';
 
-export * from './xamarin-voice-recorder';
+export * from './xamarin-voice-recorder';export * from './retail-audit-file-upload-scope';
