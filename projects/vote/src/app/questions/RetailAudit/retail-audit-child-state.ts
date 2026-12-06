@@ -190,6 +190,7 @@ export function isRetailAuditChildEditorSupported(node: RetailAuditChildNode): b
     CHOICE_TYPES.has(node.questionType as FormQuestionTypesEnum) ||
     node.questionType === FormQuestionTypesEnum.SkuCount ||
     node.questionType === FormQuestionTypesEnum.SkuCount_Dynamic ||
+    node.questionType === FormQuestionTypesEnum.Chart ||
     node.questionType === FormQuestionTypesEnum.Location ||
     SCALAR_TYPES.has(node.questionType as FormQuestionTypesEnum);
 }
@@ -221,6 +222,10 @@ export function isRetailAuditChildSkuCount(node: RetailAuditChildNode): boolean 
 
 export function isRetailAuditChildDynamicSkuCount(node: RetailAuditChildNode): boolean {
   return node.questionType === FormQuestionTypesEnum.SkuCount_Dynamic;
+}
+
+export function isRetailAuditChildChart(node: RetailAuditChildNode): boolean {
+  return node.questionType === FormQuestionTypesEnum.Chart;
 }
 
 export function getRetailAuditDynamicSkuRows(node: RetailAuditChildNode): readonly DynamicSkuItemState[] {
@@ -333,7 +338,8 @@ export function validateRetailAuditChildTree(nodes: readonly RetailAuditChildNod
   return nodes.every(isNodeValid);
 }
 function isNodeValid(node: RetailAuditChildNode): boolean {
-  if (!node.isActive || !node.isVisible || node.dontShow || node.endForm) return true;
+  if (!node.isActive || !node.isVisible || node.dontShow || node.endForm ||
+      node.questionType === FormQuestionTypesEnum.Chart) return true;
   if (!node.questionChilds.every(isNodeValid)) return false;
   if (node.questionType === FormQuestionTypesEnum.Matrix_Dynamic) {
     const layout = buildMatrixDynamicLayout(node.questionChilds.map(child => ({
@@ -406,7 +412,8 @@ function isNodeValid(node: RetailAuditChildNode): boolean {
   return !node.isRequired || !isEmpty(node.answer);
 }
 function hasRequiredLeafQuestion(node: RetailAuditChildNode): boolean {
-  if (!node.isActive || !node.isVisible || node.dontShow || node.endForm) return false;
+  if (!node.isActive || !node.isVisible || node.dontShow || node.endForm ||
+      node.questionType === FormQuestionTypesEnum.Chart) return false;
   if (CONTAINER_TYPES.has(node.questionType as FormQuestionTypesEnum)) {
     return node.questionChilds.some(hasRequiredLeafQuestion);
   }
