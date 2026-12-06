@@ -292,6 +292,37 @@ describe('evaluateSurveyFully', () => {
     expect(engine.variables().get('threshold')?.value).toBe(null);
   });
 
+
+  it('uses strict equality for Vote formula comparisons', () => {
+    TestBed.configureTestingModule({});
+    const engine = TestBed.inject(FormulaEngineService);
+    const definition = compileSurveyDefinition(new GetAllFormDetailForViewOutputDto({
+      formGuid: 'strict-equality-survey',
+      formExpressions: [
+        ['number-string-equal', '1 === "1"'],
+        ['number-string-not-equal', '1 !== "1"'],
+        ['boolean-number-equal', 'true === 1'],
+        ['boolean-number-not-equal', 'true !== 1'],
+      ].map(([uniqueId, expressionText]) => new GetFormExpressionDto({
+        uniqueId,
+        expressionText,
+        actionType: ExpressionActionsEnum.Show,
+        targetType: ExpressionTargetsEnum.Question,
+        targetKey: uniqueId,
+        isActive: true,
+      })),
+    }));
+    const expressions = compileSurveyExpressions(definition, engine);
+    const graph = buildSurveyDependencyGraph(definition, expressions);
+
+    const result = evaluateSurveyFully(graph, expressions, engine, engine.createReactiveModel({}));
+
+    expect(result.isValid).toBe(true);
+    expect(result.proposedActions.map(action => action.conditionMet)).toEqual([
+      false, true, false, true,
+    ]);
+  });
+
   it('does not evaluate any formula when the dependency graph contains a cycle', () => {
     const definition = compileSurveyDefinition(new GetAllFormDetailForViewOutputDto({
       formGuid: 'cycle',
