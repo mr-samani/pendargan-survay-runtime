@@ -20,7 +20,7 @@ import {
   buildRetailAuditChildTree, flattenRetailAuditChildRows, getRetailAuditPersistedVariables, getRetailAuditRatingGlyph, isRetailAuditRatingStepFilled, isRetailAuditChildChoice,
   isRetailAuditChildEditorSupported, isRetailAuditChildTreeStructurallyValid, isRetailAuditChildInputType, isRetailAuditChildLongText, isRetailAuditChildLocation,
   isRetailAuditChildSkuCount, getRetailAuditSkuCountRows, isRetailAuditChildDynamicSkuCount,
-  getRetailAuditDynamicSkuRows, isRetailAuditChildChart, isRetailAuditChildDynamicAnswer, updateRetailAuditSkuCountRows,
+  getRetailAuditDynamicSkuRows, isRetailAuditChildChart, isRetailAuditChildDynamicAnswer, isRetailAuditChildHtmlFrame, updateRetailAuditSkuCountRows,
   isRetailAuditChildMultiChoice, isRetailAuditChildPriority, updateRetailAuditChildAnswer, validateRetailAuditChildTree,
   type RetailAuditChildNode,
   type RetailAuditChildFormulaProjection,
@@ -442,6 +442,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   isDynamicSkuCount(node: RetailAuditChildNode): boolean { return isRetailAuditChildDynamicSkuCount(node); }
 
   isDynamicAnswer(node: RetailAuditChildNode): boolean { return isRetailAuditChildDynamicAnswer(node); }
+  isHtmlFrame(node: RetailAuditChildNode): boolean { return isRetailAuditChildHtmlFrame(node); }
   isChart(node: RetailAuditChildNode): boolean { return isRetailAuditChildChart(node); }
   chartRows(questionId: string): readonly SurveyChartRow[] {
     return this.chartRowsByQuestion()[questionId] ?? [];
