@@ -241,6 +241,16 @@
             <ng-container></ng-container>
           } @else if (isHtmlFrame(row.node)) {
             <section class="retail-html-frame" [innerHTML]="row.node.title | safeHtml"></section>
+          } @else if (isRecordsOtherForms(row.node)) {
+            <select [id]="'retail-child-' + row.node.questionId"
+              [value]="row.node.selectedOptionIds[0] ?? ''" [disabled]="disabled()"
+              (change)="selectRecordsOtherForms(row.node, $any($event.target).value)">
+              <option value="">{{ 'SelectOption' | translate }}</option>
+              @for (option of row.node.options; track option.id) {
+                @if (option.visible) { <option [value]="option.id">{{ option.title }}</option> }
+              }
+            </select>
+            @if (row.node.options.length === 0) { <small>{{ 'NoData' | translate }}</small> }
           } @else if (isDynamicAnswer(row.node)) {
             @let answerState = dynamicAnswerSnapshot(row.node.questionId);
             <div class="dynamic-answer-child">
