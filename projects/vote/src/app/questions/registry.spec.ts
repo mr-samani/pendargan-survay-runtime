@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FormQuestionTypesEnum } from '@service-proxies/models';
-import { REGISTRED_QUESTIONS, SUPPORTED_QUESTION_RENDERER_TYPES } from './registry';
+import { HOST_INTEGRATED_QUESTION_TYPES, REGISTRED_QUESTIONS, SUPPORTED_QUESTION_RENDERER_TYPES } from './registry';
 
 describe('registered question renderers', () => {
   it('loads every explicitly supported renderer type', async () => {
@@ -9,6 +9,22 @@ describe('registered question renderers', () => {
     for (const type of SUPPORTED_QUESTION_RENDERER_TYPES) {
       expect(renderers.get(type), FormQuestionTypesEnum[type]).toBeDefined();
     }
+  });
+
+  it('accounts for every generated question type as a renderer or an explicit host integration', () => {
+    const allTypes = Object.values(FormQuestionTypesEnum)
+      .filter((value): value is number => typeof value === 'number')
+      .sort((a, b) => a - b);
+    const registered = [...SUPPORTED_QUESTION_RENDERER_TYPES];
+    const hostIntegrated = [...HOST_INTEGRATED_QUESTION_TYPES];
+    expect(new Set([...registered, ...hostIntegrated]).size)
+      .toBe(registered.length + hostIntegrated.length);
+    expect([...registered, ...hostIntegrated].sort((a, b) => a - b)).toEqual(allTypes);
+    expect(hostIntegrated).toEqual([
+      FormQuestionTypesEnum.FileUpload,
+      FormQuestionTypesEnum.VoiceRecord,
+      FormQuestionTypesEnum.Payment,
+    ]);
   });
 
   it('registers RetailAudit as a concrete lazy renderer', async () => {
