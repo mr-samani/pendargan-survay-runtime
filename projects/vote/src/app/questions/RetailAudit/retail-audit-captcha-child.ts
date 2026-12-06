@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, OnDestroy, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, input, output, signal, viewChild } from '@angular/core';
 import { finalize, Subscription } from 'rxjs';
 import { API_BASE_URL } from '@service-proxies/core/api-config';
 import { BotDetectCaptcha } from '../Captcha/botdetect-captcha';
@@ -47,10 +47,11 @@ import {
     .retail-captcha p { color: var(--danger-color, #b42318); margin: 0; }
   `],
 })
-export class RetailAuditCaptchaChild implements OnDestroy {
+export class RetailAuditCaptchaChild implements OnInit, OnDestroy {
   readonly questionId = input.required<string>();
   readonly formGuid = input.required<string>();
   readonly disabled = input(false);
+  readonly initialAnswer = input<Readonly<Record<string, string>> | null>(null);
   readonly validated = output<CaptchaAnswerValue | null>();
   readonly challenge = viewChild(BotDetectCaptcha);
   readonly code = signal('');
@@ -65,6 +66,14 @@ export class RetailAuditCaptchaChild implements OnDestroy {
 
   get captchaEndpoint(): string {
     return (this.apiBaseUrl ?? '').replace(/\/+$/, '') + '/simple-captcha-endpoint.ashx';
+  }
+
+  ngOnInit(): void {
+    const restored = this.initialAnswer();
+    if (restored && typeof restored['answer'] === 'string' && restored['answer'].trim() &&
+        typeof restored['validationKey'] === 'string' && restored['validationKey'].trim()) {
+      this.valid.set(true);
+    }
   }
 
   ngOnDestroy(): void {
