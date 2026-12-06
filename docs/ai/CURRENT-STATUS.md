@@ -575,3 +575,10 @@ The host now exposes final and temporary submission actions; the temporary-save 
 - Added serializer regression fixtures for nested Group/Matrix/Matrix_Dynamic descendants: nested containers flatten into leaf answers in source order, hidden descendants are omitted, and unknown restored child identities fail closed with `RETAIL_AUDIT_CHILD_NOT_IN_DEFINITION` and the offending path.
 - Verified by [GitHub Actions run 47613990580](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/47613990580): production build, bundle attribution, unit tests and opt-in runtime benchmarks all passed.
 - These tests validate the client-side restore/serialization boundary. Live backend save/restore round trips remain open. The next formula milestone is differential testing against the archived `formula.helper.ts` and `expression-evaluator.ts`; no parser preprocessing change is promoted to production without captured parity fixtures.
+
+
+## Formula compatibility probe — 2026-12-06
+
+- Added a regression against the actual `FormulaEngineService` asserting the archived MathJS loose-equality contract for mixed numeric/string operands: `1 == "1"` evaluates true and `1 != "1"` evaluates false.
+- Verified by [GitHub Actions run 47616519507](https://github.com/mr-samani/pendargan-survay-runtime/actions/runs/47616519507): production build and bundle-attribution upload passed; 87 test files passed, 587 tests passed and 1 was skipped; opt-in runtime benchmarks completed successfully.
+- This isolates equality semantics only. Archived `cleanUpFormula` + `splitFormulaBySpace` preprocessing, expressionCaseSensitive mode differences, ordered global/answer-token substitution and captured production-expression differential fixtures remain open. The production compiler still must not adopt the legacy normalizer blindly.
