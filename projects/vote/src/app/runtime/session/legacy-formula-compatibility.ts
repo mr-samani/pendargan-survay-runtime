@@ -18,6 +18,8 @@ export interface LegacyFormulaVisibility {
 
 export interface LegacyFormulaEnvironment {
   readonly lastRegionChildId?: string | null;
+  /** Query-string variables appended after configured variables by the archived initializer. */
+  readonly globalVariables?: readonly { readonly title: string; readonly result: unknown }[];
   readonly demographyFields?: readonly LegacyFormulaFieldValue[];
   readonly systemFields?: readonly LegacyFormulaFieldValue[];
   readonly visibility?: LegacyFormulaVisibility;
@@ -232,7 +234,7 @@ export function createLegacyFormulaAnswerStates(
             if (!field) continue;
             states['Q' + fid + '.Data.' + namespace] = field['isNumeric'] === true
               ? numericValue(raw)
-              : quote(raw === null || raw === undefined ? '' : String(raw));
+              : quote(String(raw));
           }
         }
         break;
@@ -452,6 +454,7 @@ function scalarText(value: AnswerValue): string {
   return JSON.stringify(value);
 }
 function projectFieldValue(field: LegacyFormulaFieldValue): unknown {
-  return field.isNumeric ? numericValue(field.value) : quote(field.value === null || field.value === undefined
-    ? '' : String(field.value));
+  // The archived demographic/system projection concatenated values directly
+  // between quotes; preserve its null/undefined string representation.
+  return field.isNumeric ? numericValue(field.value) : quote(String(field.value));
 }

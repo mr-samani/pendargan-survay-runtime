@@ -135,6 +135,41 @@ describe('compileSurveyExpressions', () => {
     );
   });
 
+  it('evaluates safe legacy Math calls, nested properties and logical operators through the runtime parser', () => {
+    TestBed.configureTestingModule({ providers: [FormulaEngineService] });
+    const engine = TestBed.inject(FormulaEngineService);
+    const definition = compileSurveyDefinition(new GetAllFormDetailForViewOutputDto({
+      formGuid: 'safe-legacy-parser',
+      formExpressions: [
+        new GetFormExpressionDto({
+          uniqueId: 'safe-legacy-expression',
+          expressionText: 'customer.profile.active && !customer.disabled && Math.random(10, "stable-key") === random(100, "stable-key") && total >= 2',
+          actionType: ExpressionActionsEnum.Show,
+          targetType: ExpressionTargetsEnum.Question,
+          targetKey: 'question-a',
+          isActive: true,
+        }),
+      ],
+    }));
+
+    const compilation = compileSurveyExpressions(definition, engine);
+    expect(compilation.isValid).toBe(true);
+    expect(compilation.expressions[0].evaluationExpressionText).toBe(
+      'customer.profile.active && ! customer.disabled && random ( 10, "stable-key" ) === random ( 100, "stable-key" ) && total >= 2',
+    );
+
+    const evaluation = engine.evaluateExpression(
+      compilation.expressions[0].evaluationExpressionText!,
+      {
+        customer: { profile: { active: true }, disabled: false },
+        total: 2,
+      },
+    );
+
+    expect(evaluation.success, evaluation.error).toBe(true);
+    expect(evaluation.value).toBe(true);
+  });
+
   it('keeps Vote formula comparisons strictly typed', () => {
     TestBed.configureTestingModule({ providers: [FormulaEngineService] });
     const engine = TestBed.inject(FormulaEngineService);
@@ -144,6 +179,134 @@ describe('compileSurveyExpressions', () => {
     expect(engine.eval('1 !== "1"')).toBe(true);
     expect(engine.eval('true === 1')).toBe(false);
     expect(engine.eval('true !== 1')).toBe(true);
+  });
+ 
+  it('normalizes archived equality syntax to strict operators before parser registration', () => {
+    const registerFormula = vi.fn((id: string, expression: string) => ({
+      id, expression, isValid: true, isVolatile: false, dependencies: new Set<string>(),
+    }));
+    const engine = { registerFormula } as unknown as Pick<FormulaEngineService, 'registerFormula'>;
+    const definition = compileSurveyDefinition(new GetAllFormDetailForViewOutputDto({
+      formGuid: 'strict-legacy-equality',
+      formExpressions: [
+        new GetFormExpressionDto({
+          uniqueId: 'legacy-equality',
+          expressionText: '1 == "1" && true != 1 && total >= 2 && total <= 5',
+          actionType: ExpressionActionsEnum.Show,
+          targetType: ExpressionTargetsEnum.Question,
+          targetKey: 'question-a',
+          formExpressionType: FormExpressionTypeEnum.InsideForm,
+          isActive: true,
+        }),
+      ],
+      formGlobalVariables: [
+        new GetFormGlobalVariableDto({
+          uniqueId: 'legacy-variable-equality',
+          title: 'isSame',
+          expression: 'value = "1"',
+          isActive: true,
+        }),
+      ],
+    }));
+
+    const result = compileSurveyExpressions(definition, engine);
+
+    expect(result.isValid).toBe(true);
+    expect(registerFormula).toHaveBeenNthCalledWith(
+      1,
+      'strict-legacy-equality::expression::legacy-equality',
+      '1 === "1" && true !== 1 && total >= 2 && total <= 5',
+    );
+    expect(registerFormula).toHaveBeenNthCalledWith(
+      2,
+      'strict-legacy-equality::global-variable::legacy-variable-equality',
+      'value === "1"',
+    );
+    expect(result.expressions[0].expressionText)
+      .toBe('1 == "1" && true != 1 && total >= 2 && total <= 5');
+  });
+
+
+  it('applies the archived cleanup pass before token dependency compilation', () => {
+    const registerFormula = vi.fn((id: string, expression: string) => ({
+      id,
+      expression,
+      isValid: true,
+      isVolatile: false,
+      dependencies: new Set(
+        expression.includes('@Qquestionfid.Text') ? ['@Qquestionfid.Text'] : [],
+      ),
+    }));
+    const definition = compileSurveyDefinition(new GetAllFormDetailForViewOutputDto({
+      formGuid: 'archived-cleanup-before-compile',
+      formExpressions: [
+        new GetFormExpressionDto({
+          uniqueId: 'compact-expression',
+          expressionText: '@Qquestionfid.Text=="hello"&&total>=2',
+          actionType: ExpressionActionsEnum.Show,
+          targetType: ExpressionTargetsEnum.Question,
+          targetKey: 'question-a',
+          isActive: true,
+        }),
+        new GetFormExpressionDto({
+          uniqueId: 'dynamic-filter',
+          expressionText: 'Category eq @Qquestionfid.Text',
+          targetType: ExpressionTargetsEnum.FilterDynamicAnswer,
+          targetKey: 'question-b',
+          isActive: true,
+        }),
+      ],
+      formGlobalVariables: [
+        new GetFormGlobalVariableDto({
+          uniqueId: 'compact-variable',
+          title: 'Compact',
+          expression: '@Qquestionfid.Number+1',
+          isActive: true,
+        }),
+      ],
+    }));
+
+    const result = compileSurveyExpressions(definition, {
+      registerFormula,
+    } as unknown as Pick<FormulaEngineService, 'registerFormula'>);
+
+    expect(result.isValid).toBe(true);
+    expect(result.expressions[0].evaluationExpressionText)
+      .toBe('@Qquestionfid.Text === "hello" && total >= 2');
+    expect(result.expressions[1].evaluationExpressionText)
+      .toBe('Category eq @Qquestionfid.Text');
+    expect(result.globalVariables[0].evaluationExpression)
+      .toBe('@Qquestionfid.Number + 1');
+    expect(result.expressions[0].dependencies).toContain('@Qquestionfid.Text');
+    expect(registerFormula).toHaveBeenCalledTimes(2);
+  });
+
+
+  it('excludes archived generated dynamic-answer initial-value variables from formula evaluation', () => {
+    const registerFormula = vi.fn();
+    const definition = compileSurveyDefinition(new GetAllFormDetailForViewOutputDto({
+      formGuid: 'generated-dynamic-answer-variable',
+      formGlobalVariables: [
+        new GetFormGlobalVariableDto({
+          uniqueId: 'generated-initial-value',
+          title: 'system_initialvalue_dynamicanswer_question123',
+          expression: '1 + 1',
+          isActive: true,
+        }),
+      ],
+    }));
+
+    const result = compileSurveyExpressions(definition, {
+      registerFormula,
+    } as unknown as Pick<FormulaEngineService, 'registerFormula'>);
+
+    expect(result.isValid).toBe(true);
+    expect(result.globalVariables[0]).toMatchObject({
+      isActive: false,
+      isCompiled: false,
+      isValid: true,
+    });
+    expect(registerFormula).not.toHaveBeenCalled();
   });
 
   it('reports invalid active expressions as errors and inactive ones as warnings', () => {
