@@ -181,6 +181,7 @@ export function evaluateSurveyFully(
   engine: EvaluationEngine,
   scope: object,
   executionNodeIds?: readonly string[],
+  availableExternalVariableTokens: ReadonlySet<string> = new Set<string>(),
 ): SurveyFullEvaluationResult {
   const diagnostics: DefinitionDiagnostic[] = [...graph.diagnostics];
   const formulaResults: FormulaExecutionResult[] = [];
@@ -276,9 +277,13 @@ export function evaluateSurveyFully(
 
       let unavailableDependency: string | undefined;
       for (const dependency of unavailableDependenciesByNode.get(nodeId) ?? []) {
+        const externalToken = dependency.nodeId.startsWith('external:variable:')
+          ? dependency.nodeId.slice('external:variable:'.length)
+          : undefined;
+        if (externalToken && availableExternalVariableTokens.has(externalToken)) continue;
         if (!dependency.variableId || unavailableVariables.has(dependency.variableId)) {
-          // An unresolved external variable is always unavailable; a resolved
-          // variable is unavailable only when its evaluation failed or is inactive.
+          // An unresolved external variable is unavailable unless the host has
+          // supplied it explicitly (for example, an archived query-string value).
           unavailableDependency = dependency.nodeId;
           break;
         }
