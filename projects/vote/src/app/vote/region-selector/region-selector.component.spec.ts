@@ -66,4 +66,20 @@ describe('RegionSelectorComponent', () => {
     expect(fixture.componentInstance.capacityWarning()).toBe(true);
     expect(fixture.componentInstance.levels()[0].selectedId).toBe('');
   });
+  it('shows backend errors and retries the failed region request', async () => {
+    const fixture = TestBed.createComponent(RegionSelectorComponent);
+    fixture.componentRef.setInput('formGuid', 'form-guid');
+    fixture.detectChanges();
+
+    http.expectOne('/api/services/app/RegionsAdditions/GetAllPollQuotaByGuid')
+      .flush({ success: false, error: { message: 'Region service unavailable' }, result: null });
+    await fixture.whenStable();
+    expect(fixture.componentInstance.error()).toBe('Region service unavailable');
+
+    const retry = fixture.componentInstance.retry();
+    http.expectOne('/api/services/app/RegionsAdditions/GetAllPollQuotaByGuid')
+      .flush({ success: true, result: [] });
+    await retry;
+    expect(fixture.componentInstance.error()).toBeNull();
+  });
 });
