@@ -7,6 +7,7 @@ import {
 } from '@service-proxies/models';
 import { describe, expect, it } from 'vitest';
 import type { SurveyQuestionDefinition } from '../definition/definition.types';
+import { projectCanonicalAnswerToLegacy } from '../session/legacy-answer-state-projection';
 import { restoreQuestionAnswer } from './question-answer-restorer';
 
 function question(type: FormQuestionTypesEnum): SurveyQuestionDefinition {
@@ -148,17 +149,23 @@ describe('restoreQuestionAnswer', () => {
       FormQuestionTypesEnum.Matrix_MultiNumeric,
       FormQuestionTypesEnum.Matrix_MultiShortText,
     ]) {
+      const matrixQuestion = question(type);
+      const cellValue = type === FormQuestionTypesEnum.Matrix_MultiNumeric ? '12.5' : 'comment';
       const result = restoreQuestionAnswer(
-        question(type),
+        matrixQuestion,
         saved([
-          { questionOptionUniqueId: 'a-db', answerDescription: type === FormQuestionTypesEnum.Matrix_MultiNumeric ? '12.5' : 'comment' },
+          { questionOptionUniqueId: 'a-db', answerDescription: cellValue },
           { questionOptionUniqueId: 'b-db', answerDescription: '' },
         ]),
       );
       expect(result.answer.selectedOptionIds).toEqual(['a']);
-      expect(result.answer.value).toEqual({
-        a: type === FormQuestionTypesEnum.Matrix_MultiNumeric ? '12.5' : 'comment',
-      });
+      expect(result.answer.value).toEqual({ a: cellValue });
+
+      const legacyProjection = projectCanonicalAnswerToLegacy(matrixQuestion, result.answer);
+      expect(legacyProjection.options).toMatchObject([
+        { optionId: 'a', selected: true, answerDescription: cellValue },
+        { optionId: 'b', selected: false, answerDescription: '' },
+      ]);
     }
   });
 });
