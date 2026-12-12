@@ -95,10 +95,16 @@ export function createSurveyFormulaEvaluator(
       variables: engine.variables.bind(engine),
     };
 
-    return evaluateSurveyFully(
+    const evaluation = evaluateSurveyFully(
       context.graph, context.expressions, compatibilityEngine, createScope(context), executionNodeIds,
       availableExternalVariableTokens,
     );
+    return externalGlobalVariables.length
+      ? Object.freeze({
+          ...evaluation,
+          externalGlobalVariables: Object.freeze([...externalGlobalVariables]),
+        })
+      : evaluation;
   };
 }
 
