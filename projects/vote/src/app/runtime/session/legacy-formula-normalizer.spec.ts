@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanUpLegacyFormula, sanitizeLegacyFormula } from './legacy-formula-normalizer';
+import { cleanUpLegacyFormula, normalizeVoteStrictEquality, sanitizeLegacyFormula } from './legacy-formula-normalizer';
 
 describe('source-aligned legacy formula normalizer', () => {
   it('removes archived unsafe statement and browser-global tokens outside quoted literals', () => {
@@ -34,5 +34,17 @@ describe('source-aligned legacy formula normalizer', () => {
     expect(normalized.trim()).toContain('"hello world"');
     expect(normalized.startsWith(' ')).toBe(true);
     expect(normalized.endsWith(' ')).toBe(true);
+  });
+  it('converts archived equality spellings to strict operators without touching strings or relational operators', () => {
+    expect(normalizeVoteStrictEquality(
+      'a == "b==c" && d != \'e!=f\' && x >= 1 && y <= 2 && z === 3 && !ready',
+    )).toBe(
+      'a === "b==c" && d !== \'e!=f\' && x >= 1 && y <= 2 && z === 3 && !ready',
+    );
+  });
+
+  it('converts a legacy single equals token but preserves escaped quote contents', () => {
+    expect(normalizeVoteStrictEquality(String.raw`value = "a\\"==b"`))
+      .toBe(String.raw`value === "a\\"==b"`);
   });
 });
