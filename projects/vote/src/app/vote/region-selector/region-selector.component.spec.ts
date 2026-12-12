@@ -31,7 +31,7 @@ describe('RegionSelectorComponent', () => {
     const firstLevel = http.expectOne('/api/services/app/RegionsAdditions/GetAllPollQuotaByGuid');
     expect(firstLevel.request.body).toEqual({ guid: 'form-guid', parentRegionUniqueId: undefined });
     firstLevel.flush({ result: [
-      { uniqueId: 'province', title: 'Province', hasChildren: true, hasCapacity: true },
+      { uniqueId: 'province', title: 'Province', hasChildren: true, hasCapacity: false },
     ] });
     await fixture.whenStable();
 
