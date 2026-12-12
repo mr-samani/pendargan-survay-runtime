@@ -190,7 +190,7 @@ function compileDynamicFilterTemplate(
   }
 
   const evaluationExpressionText = cleanUpLegacyFormula(expression).trim();
-  const dependencies = [...new Set(evaluationExpressionText.match(/@[A-Za-z0-9_.-]+|\\[%[^\\]]+%\\]|\\{\\{[^}]+\\}\\}/g) ?? [])];
+  const dependencies = [...new Set(evaluationExpressionText.match(/@[A-Za-z0-9_.-]+|\[%[^\]]+%\]|\{\{[^}]+\}\}/g) ?? [])];
   return {
     formulaId,
     evaluationExpressionText,
