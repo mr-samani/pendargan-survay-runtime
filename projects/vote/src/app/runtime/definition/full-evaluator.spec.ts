@@ -16,6 +16,9 @@ import { compileSurveyDefinition } from './definition.compiler';
 import { buildSurveyDependencyGraph } from './dependency-graph';
 import { compileSurveyExpressions } from './expression.compiler';
 import { evaluateSurveyFully } from './full-evaluator';
+import { createSurveyFormulaEvaluator } from '../session/concrete-runtime-projector';
+import { createInitialAnswerState } from '../state/answer-state.reducer';
+import { createSurveyLoopRuntime } from '../flow/loop-runtime';
 
 function createRuntime(
   evaluate: (expression: string, variables: Map<string, { value: FormulaValue }>) => FormulaValue,
@@ -191,6 +194,109 @@ describe('evaluateSurveyFully', () => {
     expect(expressions.expressions[0].evaluationExpressionText).toBe('1 === "1"');
     expect(runtime.evaluateExpression).toHaveBeenCalledWith('1 === "1"', {});
     expect(result.formulaResults[0].value).toBe(true);
+  });
+
+  it('resolves archived question and global-variable tokens through the production evaluator adapter', () => {
+    const definition = compileSurveyDefinition(new GetAllFormDetailForViewOutputDto({
+      formGuid: 'legacy-formula-evaluator-survey',
+      formQuestions: [
+        new GetFormQuestionQuestionOptionDto({
+          uniqueIdPerForm: 'question-fid',
+          questionType: FormQuestionTypesEnum.ShortText,
+          isActive: true,
+        }),
+      ],
+      formExpressions: [
+        new GetFormExpressionDto({
+          uniqueId: 'legacy-token-expression',
+          expressionText: '@Qquestionfid.Text == "hello" && [%Amount%] > 1',
+          actionType: ExpressionActionsEnum.Show,
+          targetType: ExpressionTargetsEnum.Question,
+          targetKey: 'question-fid',
+          isActive: true,
+        }),
+      ],
+      formGlobalVariables: [
+        new GetFormGlobalVariableDto({
+          uniqueId: 'amount-variable',
+          title: 'Amount',
+          expression: '1 + 1',
+          isActive: true,
+        }),
+      ],
+    }));
+    const registerFormula = vi.fn((id: string, expression: string) => ({
+      id,
+      expression,
+      isValid: true,
+      isVolatile: false,
+      dependencies: new Set(
+        expression.includes('@Qquestionfid.Text')
+          ? ['@Qquestionfid.Text', '[%Amount%]']
+          : [],
+      ),
+    }));
+    const expressions = compileSurveyExpressions(definition, {
+      registerFormula,
+    } as unknown as Pick<FormulaEngineService, 'registerFormula'>);
+    const graph = buildSurveyDependencyGraph(definition, expressions);
+    const initial = createInitialAnswerState(definition.definition);
+    const root = initial.instances['root'];
+    const answers = Object.freeze({
+      ...initial,
+      instances: Object.freeze({
+        ...initial.instances,
+        root: Object.freeze({
+          ...root,
+          'question-fid': Object.freeze({
+            ...root['question-fid'],
+            value: 'hello',
+          }),
+        }),
+      }),
+    });
+    const variables = new Map<string, { name: string; value: FormulaValue }>();
+    const evaluateExpression = vi.fn((expression: string) => ({
+      success: true,
+      value: expression === '1 + 1'
+        ? 2
+        : expression === '"hello" === "hello" && 2 > 1',
+      executionTime: 0.1,
+    }));
+    const setVariable = vi.fn((name: string, value: FormulaValue) => {
+      variables.set(name, { name, value });
+    });
+    const deleteVariable = vi.fn((name: string) => variables.delete(name));
+    const engine = {
+      evaluateExpression,
+      setVariable,
+      deleteVariable,
+      variables: () => variables,
+    } as unknown as Pick<
+      FormulaEngineService,
+      'evaluateExpression' | 'setVariable' | 'deleteVariable' | 'variables'
+    >;
+    const evaluate = createSurveyFormulaEvaluator(engine, () => ({}));
+
+    const result = evaluate({
+      definition: definition.definition,
+      graph,
+      expressions,
+      answers,
+      loops: createSurveyLoopRuntime(definition.definition),
+      instanceId: 'root',
+      loopVariables: Object.freeze({}),
+    });
+
+    expect(result.isValid).toBe(true);
+    expect(evaluateExpression).toHaveBeenNthCalledWith(1, '1 + 1', {});
+    expect(evaluateExpression).toHaveBeenNthCalledWith(
+      2,
+      '"hello" === "hello" && 2 > 1',
+      {},
+    );
+    expect(result.globalVariableValues).toEqual([{ id: 'amount-variable', value: 2 }]);
+    expect(result.proposedActions[0].conditionMet).toBe(true);
   });
 
   it('does not coerce non-boolean action formula results to true', () => {
