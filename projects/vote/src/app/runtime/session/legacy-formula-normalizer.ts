@@ -140,3 +140,51 @@ export function normalizeVoteStrictEquality(source: string): string {
 
   return result;
 }
+
+
+/**
+ * Normalizes the safe subset of archived MathJS-style function names accepted by
+ * Vote's parser. Only the namespace prefix is removed; quoted text is data.
+ */
+export function normalizeVoteFormulaSource(source: string): string {
+  let result = '';
+  let quote: "'" | '"' | null = null;
+  let index = 0;
+
+  while (index < source.length) {
+    const character = source[index];
+
+    if (quote) {
+      result += character;
+      if (character === String.fromCharCode(92)) {
+        const next = source[index + 1];
+        if (next !== undefined) {
+          result += next;
+          index += 2;
+          continue;
+        }
+      } else if (character === quote) {
+        quote = null;
+      }
+      index++;
+      continue;
+    }
+
+    if (character === "'" || character === '"') {
+      quote = character;
+      result += character;
+      index++;
+      continue;
+    }
+
+    if (source.slice(index, index + 5).toLowerCase() === 'math.') {
+      index += 5;
+      continue;
+    }
+
+    result += character;
+    index++;
+  }
+
+  return normalizeVoteStrictEquality(result);
+}
