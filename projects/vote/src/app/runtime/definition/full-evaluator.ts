@@ -51,6 +51,8 @@ export interface SurveyFullEvaluationResult {
   readonly surveyId: string;
   readonly formulaResults: readonly FormulaExecutionResult[];
   readonly globalVariableValues: readonly EvaluatedGlobalVariable[];
+  /** Host-supplied globals such as query-string variables; excluded from formula effects. */
+  readonly externalGlobalVariables?: readonly { readonly title: string; readonly result: unknown }[];
   readonly dynamicFilterTemplates?: readonly EvaluatedDynamicFilterTemplate[];
   readonly proposedActions: readonly ProposedSurveyAction[];
   readonly diagnostics: readonly DefinitionDiagnostic[];
