@@ -3,8 +3,10 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { DOCUMENT } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import {
+  DynamicDataFieldTypeEnum,
   FormQuestionTypesEnum,
   GetAllFormDetailForViewInputDto,
+  type DynamicDataFieldTypeDto,
   type GetPollGuidByTokenOutputDto,
   EntityDtoOfGuid,
   GetVoterFormQuestionAndAnswerDetailInputDto,
@@ -32,6 +34,7 @@ import {
   createSurveyFormulaEvaluator,
 } from '../runtime/session/concrete-runtime-projector';
 import { createSurveyFormulaScopeFactory } from '../runtime/session/formula-scope';
+import type { LegacyFormulaEnvironment, LegacyFormulaFieldValue } from '../runtime/session/legacy-formula-compatibility';
 import { RendererRuntimeSessionBridge } from '../runtime/session/renderer-runtime-session-bridge';
 import { restoreSurveyFromBackend } from '../runtime/submission/survey-answer-restorer';
 import {
@@ -224,7 +227,17 @@ export class VoteComponent implements OnInit, OnDestroy {
       this.fileTransfers = transferSession.coordinator;
       this.fileTransferUnsubscribe = this.fileTransfers.subscribe((state) => this.onFileUploadState(state));
     }
-    const formulaEvaluator = createSurveyFormulaEvaluator(this.vote.engine, createSurveyFormulaScopeFactory);
+    const formulaEvaluator = createSurveyFormulaEvaluator(
+      this.vote.engine,
+      createSurveyFormulaScopeFactory,
+      () => ({
+        demographyFields: toLegacyFormulaFields(
+          resp.demographyData?.dynamicDataFieldTypeDtos,
+          resp.demographyData?.dynamicJsonData,
+        ),
+        systemFields: toLegacyFormulaFields(resp.systemData),
+      }),
+    );
     this.vote.retailAuditFormulaContextFactory = () => {
       const session = this.runtimeBridge.session;
       return session ? { definition, graph, expressions, answers: session.answers, loops: session.loops, instanceId: this.vote.activeRuntimeAnswerInstanceId() } : undefined;
@@ -1029,3 +1042,46 @@ export class VoteComponent implements OnInit, OnDestroy {
       });
   }
 }
+
+
+/** Projects API demographic/system fields using the archived numeric type contract. */
+function toLegacyFormulaFields(
+  fields: readonly DynamicDataFieldTypeDto[] | null | undefined,
+  dynamicJsonData?: string | null,
+): readonly LegacyFormulaFieldValue[] {
+  let dynamicValues: Record<string, unknown> | undefined;
+  if (dynamicJsonData) {
+    try {
+      const parsed: unknown = JSON.parse(dynamicJsonData);
+      if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        dynamicValues = parsed as Record<string, unknown>;
+      }
+    } catch {
+      // Keep the API-provided field values if the optional dynamic JSON is malformed.
+    }
+  }
+
+  const numericTypes = new Set<DynamicDataFieldTypeEnum>([
+    DynamicDataFieldTypeEnum.Integer,
+    DynamicDataFieldTypeEnum.Decimal,
+    DynamicDataFieldTypeEnum.ID,
+    DynamicDataFieldTypeEnum.Lat,
+    DynamicDataFieldTypeEnum.Lon,
+  ]);
+
+  return Object.freeze((fields ?? []).flatMap((field) => {
+    const namespace = field.dynamicDataField?.nameSpace;
+    if (!namespace) return [];
+    const hasDynamicValue = !!dynamicValues &&
+      Object.prototype.hasOwnProperty.call(dynamicValues, namespace);
+    const rawValue = hasDynamicValue ? dynamicValues![namespace] : field.value;
+    const isNumeric = numericTypes.has(field.dynamicDataField?.dynamicDataType?.dataType as DynamicDataFieldTypeEnum);
+    const value = isNumeric
+      ? Number(rawValue ?? '')
+      : rawValue === null || rawValue === undefined
+        ? rawValue
+        : String(rawValue);
+    return [Object.freeze({ namespace, value, isNumeric })];
+  }));
+}
+
