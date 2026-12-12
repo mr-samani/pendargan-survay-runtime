@@ -89,6 +89,9 @@ export class RegionSelectorComponent implements OnInit {
         ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: resolve, error: reject });
       });
       if (revision !== this.requestRevision) return;
+      if (response?.success === false) {
+        throw new Error(response.error?.message || 'The region service rejected the request.');
+      }
       const regions = (response?.result ?? []).map((item) =>
         item instanceof GetAllPollRegionCapacityChildByPollId
           ? item
@@ -97,9 +100,11 @@ export class RegionSelectorComponent implements OnInit {
       const levels = this.levels().slice(0, index + 1);
       levels[index] = { parentUniqueId: parentRegionUniqueId, regions, selectedId: levels[index]?.selectedId ?? '' };
       this.levels.set(levels);
-    } catch {
+    } catch (reason) {
       if (revision === this.requestRevision) {
-        this.error.set('Could not load regions. Please try again.');
+        this.error.set(reason instanceof Error && reason.message
+          ? reason.message
+          : 'Could not load regions. Please try again.');
       }
     } finally {
       if (revision === this.requestRevision) this.loading.set(false);
