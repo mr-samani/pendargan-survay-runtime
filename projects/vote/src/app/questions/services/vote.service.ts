@@ -51,6 +51,8 @@ export class VoteService {
   voterSequentialUniqueId?: string;
   allowSaveTempVoter = false;
   pollData?: GetPollDto;
+  /** Selected region identifier consumed by archived Region.UniqueId formulas. */
+  lastRegionChildId?: string;
   questions: QuestionModel[] = [];
   retailAuditFormulaContextFactory?: () => RetailAuditFormulaContextBase | undefined;
   retailAuditFormulaEvaluator?: (context: SurveyFormulaEvaluationContext) => SurveyFullEvaluationResult;
