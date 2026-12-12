@@ -281,6 +281,34 @@ describe('compileSurveyExpressions', () => {
     expect(registerFormula).toHaveBeenCalledTimes(2);
   });
 
+
+  it('excludes archived generated dynamic-answer initial-value variables from formula evaluation', () => {
+    const registerFormula = vi.fn();
+    const definition = compileSurveyDefinition(new GetAllFormDetailForViewOutputDto({
+      formGuid: 'generated-dynamic-answer-variable',
+      formGlobalVariables: [
+        new GetFormGlobalVariableDto({
+          uniqueId: 'generated-initial-value',
+          title: 'system_initialvalue_dynamicanswer_question123',
+          expression: '1 + 1',
+          isActive: true,
+        }),
+      ],
+    }));
+
+    const result = compileSurveyExpressions(definition, {
+      registerFormula,
+    } as unknown as Pick<FormulaEngineService, 'registerFormula'>);
+
+    expect(result.isValid).toBe(true);
+    expect(result.globalVariables[0]).toMatchObject({
+      isActive: false,
+      isCompiled: false,
+      isValid: true,
+    });
+    expect(registerFormula).not.toHaveBeenCalled();
+  });
+
   it('reports invalid active expressions as errors and inactive ones as warnings', () => {
     const registerFormula = vi.fn((id: string, expression: string) => ({
       id,
