@@ -19,8 +19,7 @@ interface RegionLevel {
 })
 export class RegionSelectorComponent implements OnInit {
   readonly formGuid = input.required<string>();
-  readonly regionChange = new EventEmitter<string | null>();
-  @Output() readonly selectedRegionChange = this.regionChange;
+  @Output('selectedRegionChange') readonly regionChange = new EventEmitter<string | null>();
 
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(API_BASE_URL);
@@ -50,14 +49,6 @@ export class RegionSelectorComponent implements OnInit {
     this.capacityWarning.set(false);
     this.error.set(null);
 
-    if (selected.hasCapacity === false) {
-      this.capacityWarning.set(true);
-      next[index] = { ...next[index], selectedId: '' };
-      this.levels.set(next);
-      this.regionChange.emit(null);
-      return;
-    }
-
     if (selected.hasChildren) {
       this.levels.set([...next, {
         parentUniqueId: selected.uniqueId,
@@ -66,6 +57,14 @@ export class RegionSelectorComponent implements OnInit {
       }]);
       this.regionChange.emit(null);
       await this.loadLevel(index + 1, selected.uniqueId);
+      return;
+    }
+
+    if (selected.hasCapacity === false) {
+      this.capacityWarning.set(true);
+      next[index] = { ...next[index], selectedId: '' };
+      this.levels.set(next);
+      this.regionChange.emit(null);
       return;
     }
 
