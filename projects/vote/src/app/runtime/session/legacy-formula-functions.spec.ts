@@ -45,6 +45,22 @@ describe('legacy formula function compatibility', () => {
     expect(randomSource).toHaveBeenCalledTimes(2);
   });
 
+  it('uses JavaScript property-key coercion for object keys that produce Symbols', () => {
+    const randomSource = vi.fn()
+      .mockReturnValueOnce(0.3)
+      .mockReturnValueOnce(0.7);
+    const functions = createLegacyFormulaFunctions(randomSource);
+    const symbolKey = Symbol('coerced');
+    const objectKey = {
+      [Symbol.toPrimitive]: () => symbolKey,
+    };
+
+    expect(functions.random(10, objectKey)).toBe(3);
+    expect(functions.random(100, symbolKey)).toBe(3);
+    expect(functions.random(10, Symbol('coerced'))).toBe(7);
+    expect(randomSource).toHaveBeenCalledTimes(2);
+  });
+
   it('validates random key, numeric maximum and non-negative range', () => {
     const functions = createLegacyFormulaFunctions(() => 0.5);
     expect(() => functions.random(10)).toThrowError(
