@@ -15,6 +15,7 @@ import {
   createLegacyFormulaAnswerStates,
   replaceLegacyFormulaPipeline,
   splitLegacyFormulaVariables,
+  type LegacyFormulaEnvironment,
   type LegacyFormulaVisibility,
 } from './legacy-formula-compatibility';
 import { resolveLegacyDynamicFilterTemplates, type LegacyDynamicFilterUpdate } from './legacy-dynamic-filter';
@@ -47,6 +48,7 @@ export type SurveyFormulaScopeFactory = (context: SurveyFormulaEvaluationContext
 export function createSurveyFormulaEvaluator(
   engine: Pick<FormulaEngineService, 'evaluateExpression' | 'setVariable' | 'deleteVariable' | 'variables'>,
   createScope: SurveyFormulaScopeFactory,
+  createLegacyEnvironment?: (context: SurveyFormulaEvaluationContext) => LegacyFormulaEnvironment,
 ): SurveyFormulaEvaluator {
   let cachedPlan: LegacyQuestionExecutionPlan | undefined;
   let cachedNodeIds: readonly string[] | undefined;
@@ -65,6 +67,7 @@ export function createSurveyFormulaEvaluator(
     // [%Amount%]. Project those tokens from the same immutable answer instance
     // before evaluation; modern namespaced scope expressions pass through intact.
     const legacyAnswerStates = createLegacyFormulaAnswerStates(context, {
+      ...createLegacyEnvironment?.(context),
       visibility: context.legacyFormulaVisibility,
     }).answerStates;
     const compatibilityEngine = {
