@@ -1,5 +1,5 @@
 import { Component, inject, Injector, OnDestroy, OnInit, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, type Params } from '@angular/router';
 import { DOCUMENT } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import {
@@ -35,6 +35,7 @@ import {
 } from '../runtime/session/concrete-runtime-projector';
 import { createSurveyFormulaScopeFactory } from '../runtime/session/formula-scope';
 import type { LegacyFormulaFieldValue } from '../runtime/session/legacy-formula-compatibility';
+import { cleanUpLegacyFormula } from '../runtime/session/legacy-formula-normalizer';
 import { RendererRuntimeSessionBridge } from '../runtime/session/renderer-runtime-session-bridge';
 import { restoreSurveyFromBackend } from '../runtime/submission/survey-answer-restorer';
 import {
@@ -237,6 +238,10 @@ export class VoteComponent implements OnInit, OnDestroy {
           resp.demographyData?.dynamicJsonData,
         ),
         systemFields: toLegacyFormulaFields(resp.systemData),
+        globalVariables: toLegacyQueryGlobalVariables(
+          this.route.snapshot.queryParams,
+          resp.formGlobalVariables,
+        ),
       }),
     );
     this.vote.retailAuditFormulaContextFactory = () => {
@@ -1083,6 +1088,25 @@ function toLegacyFormulaFields(
         ? rawValue
         : String(rawValue);
     return [Object.freeze({ namespace, value, isNumeric })];
+  }));
+}
+
+
+/** Adds query parameters after configured variables, matching LogicService precedence. */
+function toLegacyQueryGlobalVariables(
+  queryParams: Params,
+  configuredVariables: readonly { readonly title?: string | null }[] | null | undefined,
+): readonly { readonly title: string; readonly result: unknown }[] {
+  const configuredTitles = new Set((configuredVariables ?? [])
+    .map((item) => item.title)
+    .filter((title): title is string => typeof title === 'string'));
+  return Object.freeze(Object.entries(queryParams).flatMap(([rawTitle, rawValue]) => {
+    const title = cleanUpLegacyFormula(rawTitle).trim();
+    if (!title || configuredTitles.has(title)) return [];
+    return [Object.freeze({
+      title,
+      result: cleanUpLegacyFormula(String(rawValue)).trim(),
+    })];
   }));
 }
 
