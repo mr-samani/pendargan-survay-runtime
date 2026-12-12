@@ -170,6 +170,37 @@ describe('buildSurveyDependencyGraph', () => {
     );
   });
 
+
+  it('recognizes archived demographic, system and region aliases as host scope inputs', () => {
+    const { graph } = compileGraph(
+      new GetAllFormDetailForViewOutputDto({
+        formGuid: 'host-formula-environment',
+        formExpressions: [
+          new GetFormExpressionDto({
+            uniqueId: 'environment-expression',
+            expressionText: '@Demography.Data.age > 18 && @System.city === "Tehran" && @Region.UniqueId !== ""',
+            isActive: true,
+          }),
+        ],
+      }),
+      {
+        '@Demography.Data.age > 18 && @System.city === "Tehran" && @Region.UniqueId !== ""': [
+          '@Demography.Data.age',
+          '@System.city',
+          '@Region.UniqueId',
+        ],
+      },
+    );
+
+    expect(graph.isValid).toBe(true);
+    expect(graph.diagnostics).toEqual([]);
+    expect(graph.nodes.map((node) => node.id)).toEqual(expect.arrayContaining([
+      'scope:Demography.Data.age',
+      'scope:System.city',
+      'scope:Region.UniqueId',
+    ]));
+  });
+
   it('handles long dependency chains with iterative traversal', () => {
     const count = 1200;
     const variables = Array.from({ length: count }, (_, index) =>
