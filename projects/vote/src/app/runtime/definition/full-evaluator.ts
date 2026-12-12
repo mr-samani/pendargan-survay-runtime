@@ -268,7 +268,7 @@ export function evaluateSurveyFully(
           formulaId: filter.formulaId!,
           targetKey: filter.targetKey,
           formQuestionUniqueId: filter.formQuestionUniqueId,
-          expressionText: filter.expressionText,
+          expressionText: filter.evaluationExpressionText ?? filter.expressionText,
           dependencies: filter.dependencies,
         }, (item) => item.expressionId);
         continue;
