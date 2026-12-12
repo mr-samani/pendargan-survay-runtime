@@ -42,7 +42,7 @@ export interface LegacyFormulaFunctions {
 export function createLegacyFormulaFunctions(
   randomSource: () => number = Math.random,
 ): LegacyFormulaFunctions {
-  const randomValues = new Map<string, number>();
+  const randomValues = new Map<string | symbol, number>();
 
   function validateStrings(a: unknown, b: unknown): asserts a is string {
     if (typeof a !== 'string' || typeof b !== 'string') {
@@ -82,7 +82,9 @@ export function createLegacyFormulaFunctions(
         'NegativeParameter',
       );
     }
-    const cacheKey = String(key);
+    // Object-property keys in the archived implementation preserve Symbols;
+    // stringify every other key to retain JavaScript property-key coercion.
+    const cacheKey = typeof key === 'symbol' ? key : String(key);
     if (!randomValues.has(cacheKey)) {
       randomValues.set(cacheKey, Math.round(0 + randomSource() * maximum));
     }
