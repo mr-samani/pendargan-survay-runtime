@@ -177,7 +177,9 @@ export function normalizeVoteFormulaSource(source: string): string {
       continue;
     }
 
-    if (source.slice(index, index + 5).toLowerCase() === 'math.') {
+    const previous = source[index - 1];
+    const isQualifiedProperty = previous !== undefined && /[A-Za-z0-9_$.]/.test(previous);
+    if (!isQualifiedProperty && source.slice(index, index + 5).toLowerCase() === 'math.') {
       index += 5;
       continue;
     }
