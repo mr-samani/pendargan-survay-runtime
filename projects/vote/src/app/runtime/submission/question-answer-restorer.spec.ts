@@ -144,6 +144,44 @@ describe('restoreQuestionAnswer', () => {
     expect(retail.diagnostics[0].code).toBe('RESTORE_RETAIL_AUDIT_REQUIRES_SECTION_CONTEXT');
   });
 
+  it('restores Matrix cells from the generated DTO raw-JSON API shape', () => {
+    const matrixQuestion = question(FormQuestionTypesEnum.Matrix_MultiNumeric);
+    const apiPayload = GetFormQuestionAnswerDto.fromJS({
+      uniqueId: 'q-db',
+      questionType: FormQuestionTypesEnum.Matrix_MultiNumeric,
+      voterAnswerDetailDto: [
+        {
+          id: 101,
+          formQuestionUniqueId: 'q-db',
+          questionOptionUniqueId: 'a-db',
+          answerTitle: 'Row A',
+          answerDescription: '12.5',
+          orderAnswer: null,
+          files: [],
+          settings: {},
+        },
+        {
+          id: 102,
+          formQuestionUniqueId: 'q-db',
+          questionOptionUniqueId: 'b-db',
+          answerTitle: 'Row B',
+          answerDescription: '',
+          orderAnswer: null,
+          files: [],
+          settings: {},
+        },
+      ],
+    });
+
+    const restored = restoreQuestionAnswer(matrixQuestion, apiPayload);
+    expect(restored.answer.value).toEqual({ a: '12.5' });
+    expect(restored.answer.selectedOptionIds).toEqual(['a']);
+    expect(projectCanonicalAnswerToLegacy(matrixQuestion, restored.answer).options).toMatchObject([
+      { optionId: 'a', selected: true, answerDescription: '12.5' },
+      { optionId: 'b', selected: false, answerDescription: '' },
+    ]);
+  });
+
   it('restores Matrix cell values from each option answerDescription without selecting empty cells', () => {
     for (const type of [
       FormQuestionTypesEnum.Matrix_MultiNumeric,
