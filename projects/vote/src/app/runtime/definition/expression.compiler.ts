@@ -151,7 +151,7 @@ function compileExpression(
     targetKey: source.targetKey,
     formQuestionUniqueId: source.formQuestionUniqueId,
     formExpressionType: source.formExpressionType,
-    isActive: source.isActive && !isGeneratedDynamicAnswerInitialValue,
+    isActive: source.isActive,
     isCompiled: result.isCompiled,
     isVolatile: result.isVolatile,
     isValid: result.isValid,
@@ -189,9 +189,11 @@ function compileDynamicFilterTemplate(
     return { isCompiled: false, isVolatile: false, isValid: !isActive, dependencies: [] };
   }
 
-  const dependencies = [...new Set(expression.match(/@[A-Za-z0-9_.-]+|\[%[^\]]+%\]|\{\{[^}]+\}\}/g) ?? [])];
+  const evaluationExpressionText = cleanUpLegacyFormula(expression).trim();
+  const dependencies = [...new Set(evaluationExpressionText.match(/@[A-Za-z0-9_.-]+|\\[%[^\\]]+%\\]|\\{\\{[^}]+\\}\\}/g) ?? [])];
   return {
     formulaId,
+    evaluationExpressionText,
     isCompiled: true,
     isVolatile: false,
     isValid: true,
@@ -241,7 +243,7 @@ function compileGlobalVariable(
     expression: source.expression,
     evaluationExpression: result.evaluationExpressionText,
     type: source.type,
-    isActive: source.isActive,
+    isActive: source.isActive && !isGeneratedDynamicAnswerInitialValue,
     isCompiled: result.isCompiled,
     isVolatile: result.isVolatile,
     isValid: result.isValid,
