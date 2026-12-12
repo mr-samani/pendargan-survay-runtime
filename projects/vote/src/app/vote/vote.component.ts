@@ -1,10 +1,12 @@
 import { Component, inject, Injector, OnDestroy, OnInit, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, type Params } from '@angular/router';
 import { DOCUMENT } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import {
+  DynamicDataFieldTypeEnum,
   FormQuestionTypesEnum,
   GetAllFormDetailForViewInputDto,
+  type DynamicDataFieldTypeDto,
   type GetPollGuidByTokenOutputDto,
   EntityDtoOfGuid,
   GetVoterFormQuestionAndAnswerDetailInputDto,
@@ -15,6 +17,7 @@ import { FormVotingService, VotingService } from '@service-proxies/services';
 import { CommonModule, NgComponentOutlet } from '@angular/common';
 import { VoteService } from '../questions/services/vote.service';
 import { QuestionTitleComponent } from '../questions/_question-title/question-title.component';
+import { RegionSelectorComponent } from './region-selector/region-selector.component';
 import { finalize, firstValueFrom } from 'rxjs';
 import { MSG } from 'ngx-kit/message';
 import { QuestionRuntimeEventBus } from '../questions/shared/question-runtime-event-bus';
@@ -32,6 +35,8 @@ import {
   createSurveyFormulaEvaluator,
 } from '../runtime/session/concrete-runtime-projector';
 import { createSurveyFormulaScopeFactory } from '../runtime/session/formula-scope';
+import type { LegacyFormulaFieldValue } from '../runtime/session/legacy-formula-compatibility';
+import { cleanUpLegacyFormula } from '../runtime/session/legacy-formula-normalizer';
 import { RendererRuntimeSessionBridge } from '../runtime/session/renderer-runtime-session-bridge';
 import { restoreSurveyFromBackend } from '../runtime/submission/survey-answer-restorer';
 import {
@@ -73,7 +78,7 @@ import type { QuestionModel } from '../questions/models/question';
   selector: 'app-vote',
   templateUrl: './vote.component.html',
   styleUrls: ['./vote.component.scss'],
-  imports: [NgComponentOutlet, CommonModule, QuestionTitleComponent],
+  imports: [NgComponentOutlet, CommonModule, QuestionTitleComponent, RegionSelectorComponent],
   providers: [QuestionRuntimeEventBus, DynamicDataHttpLoader, DynamicDataRefreshCoordinator],
 })
 export class VoteComponent implements OnInit, OnDestroy {
@@ -183,13 +188,21 @@ export class VoteComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const queryGlobalVariables = toLegacyQueryGlobalVariables(
+      this.route.snapshot.queryParams,
+      resp.formGlobalVariables,
+    );
     const expressions = compileSurveyExpressions(definitionCompilation, this.vote.engine);
     if (!expressions.isValid) {
       console.warn('[Survey runtime] Expression compilation rejected:', expressions.diagnostics);
       return;
     }
 
-    const graph = buildSurveyDependencyGraph(definitionCompilation, expressions);
+    const graph = buildSurveyDependencyGraph(
+      definitionCompilation,
+      expressions,
+      queryGlobalVariables.map((variable) => variable.title),
+    );
     if (!graph.isValid) {
       console.warn('[Survey runtime] Dependency graph rejected:', graph.diagnostics);
       return;
@@ -224,7 +237,19 @@ export class VoteComponent implements OnInit, OnDestroy {
       this.fileTransfers = transferSession.coordinator;
       this.fileTransferUnsubscribe = this.fileTransfers.subscribe((state) => this.onFileUploadState(state));
     }
-    const formulaEvaluator = createSurveyFormulaEvaluator(this.vote.engine, createSurveyFormulaScopeFactory);
+    const formulaEvaluator = createSurveyFormulaEvaluator(
+      this.vote.engine,
+      createSurveyFormulaScopeFactory,
+      () => ({
+        lastRegionChildId: this.vote.lastRegionChildId,
+        demographyFields: toLegacyFormulaFields(
+          resp.demographyData?.dynamicDataFieldTypeDtos,
+          resp.demographyData?.dynamicJsonData,
+        ),
+        systemFields: toLegacyFormulaFields(resp.systemData),
+        globalVariables: queryGlobalVariables,
+      }),
+    );
     this.vote.retailAuditFormulaContextFactory = () => {
       const session = this.runtimeBridge.session;
       return session ? { definition, graph, expressions, answers: session.answers, loops: session.loops, instanceId: this.vote.activeRuntimeAnswerInstanceId() } : undefined;
@@ -466,6 +491,16 @@ export class VoteComponent implements OnInit, OnDestroy {
     return this.vote.allowSaveTempVoter === true;
   }
 
+  /** Re-evaluates Region.UniqueId-dependent formulas after a leaf region is chosen. */
+  onRegionSelected(regionId: string | null): void {
+    this.vote.lastRegionChildId = regionId ?? undefined;
+    if (!this.isRuntimeReady) return;
+    const refreshed = this.runtimeBridge.refresh();
+    if (!refreshed.applied) {
+      console.warn('[Survey runtime] Region change could not be applied:', refreshed.diagnostics);
+    }
+  }
+
   /** Final submission uses the same canonical payload/API path as payment partial saves. */
   async submitFinal(): Promise<void> {
     await this.runHostSubmission(false);
@@ -481,6 +516,12 @@ export class VoteComponent implements OnInit, OnDestroy {
     if (!this.isRuntimeReady || !this.vote.formGuid || (temporarySave && !this.canSaveTemporary)) {
       this.submissionPhase.set('failed');
       this.submissionMessage.set('The survey runtime is not ready for submission.');
+      return;
+    }
+
+    if (!temporarySave && this.vote.pollData?.hasRegion === true && !this.vote.lastRegionChildId) {
+      this.submissionPhase.set('failed');
+      this.submissionMessage.set('Please select a region before submitting.');
       return;
     }
 
@@ -736,6 +777,7 @@ export class VoteComponent implements OnInit, OnDestroy {
     const definition = this.runtimeDefinition;
     const session = this.runtimeBridge.session;
     if (!definition || !session) return true;
+    if (this.vote.pollData?.hasRegion === true && !this.vote.lastRegionChildId) return true;
     const target = definition.questions.find((item) =>
       item.uniqueIdPerForm === question.uniqueIdPerForm || item.sourceId === question.uniqueId ||
       item.id === question.uniqueIdPerForm || item.id === question.uniqueId,
@@ -1029,3 +1071,68 @@ export class VoteComponent implements OnInit, OnDestroy {
       });
   }
 }
+
+
+/** Projects API demographic/system fields using the archived numeric type contract. */
+function toLegacyFormulaFields(
+  fields: readonly DynamicDataFieldTypeDto[] | null | undefined,
+  dynamicJsonData?: string | null,
+): readonly LegacyFormulaFieldValue[] {
+  let dynamicValues: Record<string, unknown> | undefined;
+  if (dynamicJsonData) {
+    try {
+      const parsed: unknown = JSON.parse(dynamicJsonData);
+      if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        dynamicValues = parsed as Record<string, unknown>;
+      }
+    } catch {
+      // Keep the API-provided field values if the optional dynamic JSON is malformed.
+    }
+  }
+
+  const numericTypes = new Set<DynamicDataFieldTypeEnum>([
+    DynamicDataFieldTypeEnum.Integer,
+    DynamicDataFieldTypeEnum.Decimal,
+    DynamicDataFieldTypeEnum.ID,
+    DynamicDataFieldTypeEnum.Lat,
+    DynamicDataFieldTypeEnum.Lon,
+  ]);
+
+  return Object.freeze((fields ?? []).flatMap((field) => {
+    const namespace = field.dynamicDataField?.nameSpace;
+    if (!namespace) return [];
+    const hasDynamicValue = !!dynamicValues &&
+      Object.prototype.hasOwnProperty.call(dynamicValues, namespace);
+    const rawValue = hasDynamicValue ? dynamicValues![namespace] : field.value;
+    const isNumeric = numericTypes.has(field.dynamicDataField?.dynamicDataType?.dataType as DynamicDataFieldTypeEnum);
+    const value = isNumeric
+      ? Number(rawValue ?? '')
+      : rawValue === null || rawValue === undefined
+        ? rawValue
+        : String(rawValue);
+    return [Object.freeze({ namespace, value, isNumeric })];
+  }));
+}
+
+
+/** Adds query parameters after configured variables, matching LogicService precedence. */
+function toLegacyQueryGlobalVariables(
+  queryParams: Params,
+  configuredVariables: readonly { readonly title?: string | null; readonly isActive?: boolean }[] | null | undefined,
+): readonly { readonly title: string; readonly result: unknown }[] {
+  const configuredTitles = new Set((configuredVariables ?? [])
+    .filter((item) => item.isActive === true)
+    .map((item) => item.title)
+    .filter((title): title is string =>
+      typeof title === 'string' && !title.includes('system_initialvalue_dynamicanswer_'),
+    ));
+  return Object.freeze(Object.entries(queryParams).flatMap(([rawTitle, rawValue]) => {
+    const title = cleanUpLegacyFormula(rawTitle).trim();
+    if (!title || configuredTitles.has(title)) return [];
+    return [Object.freeze({
+      title,
+      result: cleanUpLegacyFormula(String(rawValue)).trim(),
+    })];
+  }));
+}
+

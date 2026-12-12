@@ -71,6 +71,7 @@ interface MutableGraph {
 export function buildSurveyDependencyGraph(
   definitionInput: SurveyDefinitionCompilation,
   expressionInput: SurveyExpressionCompilation,
+  externalGlobalVariableTitles: readonly string[] = [],
 ): SurveyDependencyGraph {
   const definition = definitionInput.definition;
   const diagnostics: DefinitionDiagnostic[] = [...expressionInput.diagnostics];
@@ -117,6 +118,7 @@ export function buildSurveyDependencyGraph(
   const questionByFid = new Map<string, SurveyQuestionDefinition>();
   const optionByFid = new Map<string, OptionReference>();
   const globalVariableByReference = new Map<string, CompiledGlobalVariable[]>();
+  const externalGlobalVariableTitleSet = new Set(externalGlobalVariableTitles.map((title) => title.toLowerCase()));
 
   for (const question of definition.questions) {
     const fid = toFormulaId(question.uniqueIdPerForm);
@@ -216,6 +218,7 @@ export function buildSurveyDependencyGraph(
           optionByFid,
           globalVariableByReference,
           graph,
+          externalGlobalVariableTitleSet,
         );
         if (sourceNode) addEdge(graph, sourceNode, formulaId, 'reads');
       }
@@ -258,6 +261,7 @@ export function buildSurveyDependencyGraph(
           optionByFid,
           globalVariableByReference,
           graph,
+          externalGlobalVariableTitleSet,
         );
         if (sourceNode) addEdge(graph, sourceNode, formulaId, 'reads');
       }
@@ -298,17 +302,27 @@ function resolveDependency(
   optionByFid: ReadonlyMap<string, OptionReference>,
   globalVariableByReference: ReadonlyMap<string, CompiledGlobalVariable[]>,
   graph: MutableGraph,
+  externalGlobalVariableTitles: ReadonlySet<string> = new Set<string>(),
 ): string | undefined {
   if (dependency.startsWith('fn:')) return undefined;
 
   if (dependency.startsWith('[%') && dependency.endsWith('%]')) {
     const name = dependency.slice(2, -2);
     const matches = globalVariableByReference.get(name) ?? globalVariableByReference.get(name.toLowerCase()) ?? [];
-    if (matches.length === 1) return globalVariableNodeId(matches[0].id);
-    if (matches.length > 1) {
+    // Active configured variables have the same precedence as the runtime
+    // replacement pipeline. Query-string values are only a fallback when no
+    // active configured variable resolves this title.
+    const activeMatches = matches.filter((item) => item.isActive);
+    if (activeMatches.length === 1) return globalVariableNodeId(activeMatches[0].id);
+    if (activeMatches.length > 1) {
       addDiagnostic(graph, 'AMBIGUOUS_GLOBAL_VARIABLE_REFERENCE', 'error', dependency,
-        'The variable reference matches more than one global variable.');
+        'The variable reference matches more than one active global variable.');
       return addExternalNode(graph, 'variable', dependency);
+    }
+    if (externalGlobalVariableTitles.has(name.toLowerCase())) {
+      const scopeId = 'scope:query-variable:' + name.toLowerCase();
+      addNode(graph, { id: scopeId, kind: 'scope-input', path: dependency });
+      return scopeId;
     }
     addDiagnostic(graph, 'GLOBAL_VARIABLE_REFERENCE_UNRESOLVED', 'warning', dependency,
       'No global variable with this exact ID was found; the reference remains external.');
@@ -325,6 +339,13 @@ function resolveDependency(
 
     const entityId = match[1];
     const field = match[2];
+    // These are archived host-provided namespaces, not question entities.
+    // Their values are projected by the formula evaluator environment adapter.
+    if (entityId === 'Demography' || entityId === 'System' || entityId === 'Region') {
+      const scopeId = 'scope:' + entityId + '.' + field;
+      addNode(graph, { id: scopeId, kind: 'scope-input', path: entityId + '.' + field });
+      return scopeId;
+    }
     const fid = entityId.startsWith('Q') ? entityId.slice(1) : entityId;
     const question = questionByFid.get(fid);
     if (!question) {

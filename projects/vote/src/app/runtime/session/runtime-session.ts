@@ -155,6 +155,31 @@ export function dispatchSurveyRuntimeCommands(
 }
 
 /**
+ * Re-evaluates the active session when host-owned formula inputs change
+ * (for example Region.UniqueId or demographic data). Answers and loop state
+ * remain untouched; only derived projections advance.
+ */
+export function refreshSurveyRuntimeSession(
+  definition: SurveyDefinition,
+  session: SurveyRuntimeSessionSnapshot,
+  projector: SurveyRuntimeSessionProjector,
+): SurveyRuntimeSessionResult {
+  const ownership = validateSessionOwnership(definition, session);
+  if (ownership) return rejectedSession(session, ownership.code, ownership.path, ownership.message);
+  const instanceId = getCurrentPage(session)?.answerInstanceId ?? 'root';
+  return refreshSession(
+    definition,
+    session,
+    session.answers,
+    session.loops,
+    instanceId,
+    projector,
+    session.globalVariableValuesByInstance[instanceId],
+    session.legacyRuntimeStateByInstance[instanceId],
+  );
+}
+
+/**
  * Moves to the next page only when every question on the current page is known
  * valid. For SectionLoop pages, it first resolves the loop transition from the
  * current formula evaluation and reprojects the newly active iteration.

@@ -6,6 +6,7 @@ import {
   getCurrentSurveyRuntimePage,
   navigateSurveyRuntimeNext,
   navigateSurveyRuntimePrevious,
+  refreshSurveyRuntimeSession,
   type SurveyRuntimeSessionProjector,
   type SurveyRuntimeSessionResult,
   type SurveyRuntimeSessionSnapshot,
@@ -100,6 +101,16 @@ export class SurveyRuntimeSessionCoordinator {
   next(): SurveyRuntimeSessionResult {
     const context = this.requireContext();
     return this.commitTransition(navigateSurveyRuntimeNext(
+      context.definition,
+      context.session,
+      context.projector,
+    ));
+  }
+
+  /** Reprojects host-owned inputs without fabricating an answer command. */
+  refresh(): SurveyRuntimeSessionResult {
+    const context = this.requireContext();
+    return this.commitTransition(refreshSurveyRuntimeSession(
       context.definition,
       context.session,
       context.projector,

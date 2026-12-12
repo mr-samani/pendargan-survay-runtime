@@ -29,6 +29,7 @@ export function resolveLegacyDynamicFilterTemplates(
   evaluatedGlobalVariables: readonly EvaluatedGlobalVariable[],
   formulaResults: readonly FormulaExecutionResult[],
   globalVariableDefinitions: readonly SurveyGlobalVariableDefinition[],
+  externalGlobalVariables: readonly { readonly title: string; readonly result: unknown }[] = [],
 ): LegacyDynamicFilterResolution {
   const updates: LegacyDynamicFilterUpdate[] = [];
   const diagnostics: { code: string; path: string; message: string }[] = [];
@@ -53,13 +54,16 @@ export function resolveLegacyDynamicFilterTemplates(
       .filter((item) => item.kind === 'global-variable' && !item.success)
       .map((item) => item.sourceId),
   );
-  const globalValues = globalVariableDefinitions
-    .filter((item) => item.isActive)
-    .map((variable) => ({
-      title: variable.title,
-      result: evaluatedById.get(variable.id)?.value ??
-        (failedGlobalVariableIds.has(variable.id) ? false : undefined),
-    }));
+  const globalValues = [
+    ...globalVariableDefinitions
+      .filter((item) => item.isActive)
+      .map((variable) => ({
+        title: variable.title,
+        result: evaluatedById.get(variable.id)?.value ??
+          (failedGlobalVariableIds.has(variable.id) ? false : undefined),
+      })),
+    ...externalGlobalVariables,
+  ];
 
   for (const template of templates) {
     if (!template.targetKey) {

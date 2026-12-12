@@ -17,6 +17,7 @@ import { buildSurveyDependencyGraph } from './dependency-graph';
 function compileGraph(
   response: GetAllFormDetailForViewOutputDto,
   dependencies: Readonly<Record<string, readonly string[]>>,
+  externalGlobalVariableTitles: readonly string[] = [],
 ) {
   const definition = compileSurveyDefinition(response);
   const registerFormula = vi.fn((id: string, expression: string) => ({
@@ -31,7 +32,7 @@ function compileGraph(
   return {
     definition,
     expressions,
-    graph: buildSurveyDependencyGraph(definition, expressions),
+    graph: buildSurveyDependencyGraph(definition, expressions, externalGlobalVariableTitles),
   };
 }
 
@@ -117,20 +118,20 @@ describe('buildSurveyDependencyGraph', () => {
           new GetFormGlobalVariableDto({
             uniqueIdPerForm: 'a',
             title: 'A',
-            expression: 'formula-a',
+            expression: 'calc-a',
             isActive: true,
           }),
           new GetFormGlobalVariableDto({
             uniqueIdPerForm: 'b',
             title: 'B',
-            expression: 'formula-b',
+            expression: 'calc-b',
             isActive: true,
           }),
         ],
       }),
       {
-        'formula-a': ['[%b%]'],
-        'formula-b': ['[%a%]'],
+        'calc-a': ['[%b%]'],
+        'calc-b': ['[%a%]'],
       },
     );
 
@@ -168,6 +169,93 @@ describe('buildSurveyDependencyGraph', () => {
     expect(graph.diagnostics.map((item) => item.code)).toContain(
       'ENTITY_QUESTION_UNRESOLVED',
     );
+  });
+
+
+  it('recognizes archived demographic, system and region aliases as host scope inputs', () => {
+    const { graph } = compileGraph(
+      new GetAllFormDetailForViewOutputDto({
+        formGuid: 'host-formula-environment',
+        formExpressions: [
+          new GetFormExpressionDto({
+            uniqueId: 'environment-expression',
+            expressionText: '@Demography.Data.age > 18 && @System.city === "Tehran" && @Region.UniqueId !== ""',
+            isActive: true,
+          }),
+        ],
+      }),
+      {
+        '@Demography.Data.age > 18 && @System.city === "Tehran" && @Region.UniqueId !== ""': [
+          '@Demography.Data.age',
+          '@System.city',
+          '@Region.UniqueId',
+        ],
+      },
+    );
+
+    expect(graph.isValid).toBe(true);
+    expect(graph.diagnostics).toEqual([]);
+    expect(graph.nodes.map((node) => node.id)).toEqual(expect.arrayContaining([
+      'scope:Demography.Data.age',
+      'scope:System.city',
+      'scope:Region.UniqueId',
+    ]));
+  });
+
+
+  it('resolves explicitly supplied query-string variables as host scope inputs', () => {
+    const { graph } = compileGraph(
+      new GetAllFormDetailForViewOutputDto({
+        formGuid: 'query-variable-dependency',
+        formExpressions: [
+          new GetFormExpressionDto({
+            uniqueId: 'query-variable-expression',
+            expressionText: '[%Campaign%] === "spring"',
+            isActive: true,
+          }),
+        ],
+      }),
+      { '[%Campaign%] === "spring"': ['[%Campaign%]'] },
+      ['Campaign'],
+    );
+
+    expect(graph.isValid).toBe(true);
+    expect(graph.diagnostics).toEqual([]);
+    expect(graph.nodes.map((node) => node.id)).toContain('scope:query-variable:campaign');
+  });
+
+  it('prefers an active configured variable over a same-title query-string fallback', () => {
+    const { graph } = compileGraph(
+      new GetAllFormDetailForViewOutputDto({
+        formGuid: 'configured-variable-precedence',
+        formGlobalVariables: [
+          new GetFormGlobalVariableDto({
+            uniqueIdPerForm: 'campaign',
+            title: 'Campaign',
+            expression: 'configured-campaign',
+            isActive: true,
+          }),
+        ],
+        formExpressions: [
+          new GetFormExpressionDto({
+            uniqueId: 'campaign-expression',
+            expressionText: '[%Campaign%] === "spring"',
+            isActive: true,
+          }),
+        ],
+      }),
+      { '[%Campaign%] === "spring"': ['[%Campaign%]'] },
+      ['Campaign'],
+    );
+
+    expect(graph.isValid).toBe(true);
+    expect(graph.nodes.map((node) => node.id)).toContain('global-variable:campaign');
+    expect(graph.nodes.map((node) => node.id)).not.toContain('scope:query-variable:campaign');
+    expect(graph.edges).toContainEqual({
+      from: 'global-variable:campaign',
+      to: 'formula:configured-variable-precedence::expression::campaign-expression',
+      kind: 'reads',
+    });
   });
 
   it('handles long dependency chains with iterative traversal', () => {

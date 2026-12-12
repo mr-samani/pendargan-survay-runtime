@@ -152,14 +152,16 @@ describe('legacy formula compatibility adapter', () => {
       dynamicDataFields: [
         { nameSpace: 'age', isNumeric: true },
         { nameSpace: 'displayName', isNumeric: false },
+        { nameSpace: 'emptyName', isNumeric: false },
       ],
     });
     const context = makeContext([q], {
-      records: { value: { jsonValuesDictionary: { age: '34', displayName: 'Sam' } } },
+      records: { value: { jsonValuesDictionary: { age: '34', displayName: 'Sam', emptyName: null } } },
     });
     const result = createLegacyFormulaAnswerStates(context);
     expect(result.answerStates['Qrecordsfid.Data.age']).toBe(34);
     expect(result.answerStates['Qrecordsfid.Data.displayName']).toBe('"Sam"');
+    expect(result.answerStates['Qrecordsfid.Data.emptyName']).toBe('"null"');
   });
 
   it('projects region, demographic and system fields without mutating canonical answers', () => {
@@ -385,5 +387,90 @@ describe('legacy global-variable token replacement', () => {
     );
     expect(result).toContain('4');
     expect(result).toContain('+ right');
+  });
+});
+
+
+describe('legacy formula question-type coverage', () => {
+  it('does not invent answer tokens for question types absent from the archived generator switch', () => {
+    const types = [
+      FormQuestionTypesEnum.FileUpload,
+      FormQuestionTypesEnum.HtmlFrame,
+      FormQuestionTypesEnum.Matrix_Dynamic,
+      FormQuestionTypesEnum.OpenPopUpSection,
+      FormQuestionTypesEnum.Location,
+      FormQuestionTypesEnum.VoiceRecord,
+      FormQuestionTypesEnum.Payment,
+      FormQuestionTypesEnum.Group,
+    ];
+    const questions = types.map((type, index) => question('unsupported-' + index, type));
+    const projection = createLegacyFormulaAnswerStates(makeContext(questions));
+
+    expect(Object.keys(projection.answerStates)).toEqual(['Region.UniqueId']);
+    expect(projection.diagnostics).toEqual([]);
+  });
+});
+
+
+describe('archived formula token family coverage', () => {
+  it('covers every choice and scalar question type handled by the archived generator', () => {
+    const singleChoiceTypes = [
+      FormQuestionTypesEnum.UniqueSelect,
+      FormQuestionTypesEnum.Dropdown,
+      FormQuestionTypesEnum.Matrix,
+      FormQuestionTypesEnum.Matrix_Radio,
+      FormQuestionTypesEnum.Emoji,
+      FormQuestionTypesEnum.UniqueSelectWithImageOptions,
+    ];
+    for (const [index, type] of singleChoiceTypes.entries()) {
+      const q = question('single-' + index, type, [option('selected', 3, 'Selected')], { grade: 2 });
+      const projection = createLegacyFormulaAnswerStates(makeContext([q], {
+        [q.id]: { selectedOptionIds: ['selected'] },
+      }));
+      const fid = ('single-' + index + '-fid').replace(/-/g, '');
+      expect(projection.answerStates['Q' + fid + '.Aselectedfid']).toBe(true);
+      expect(projection.answerStates['Q' + fid + '.AnswerTitle']).toBe('"Selected"');
+      expect(projection.answerStates['Q' + fid + '.PointWeigth']).toBe(6);
+    }
+
+    const multipleChoiceTypes = [
+      FormQuestionTypesEnum.HasPriority,
+      FormQuestionTypesEnum.MultiSelect,
+      FormQuestionTypesEnum.MultiSelectWithImageOptions,
+      FormQuestionTypesEnum.Matrix_Checkbox,
+    ];
+    for (const [index, type] of multipleChoiceTypes.entries()) {
+      const q = question('multi-' + index, type, [
+        option('first', 2, 'First'), option('second', 4, 'Second'),
+      ], { grade: 3 });
+      const projection = createLegacyFormulaAnswerStates(makeContext([q], {
+        [q.id]: { selectedOptionIds: ['first', 'second'] },
+      }));
+      const fid = ('multi-' + index + '-fid').replace(/-/g, '');
+      expect(projection.answerStates['Q' + fid + '.Afirstfid']).toBe(true);
+      expect(projection.answerStates['Q' + fid + '.AnswerTitle']).toBe('"First, Second"');
+      expect(projection.answerStates['Q' + fid + '.PointWeigth']).toBe(18);
+    }
+
+    const scalarTypes = [
+      FormQuestionTypesEnum.ShortText,
+      FormQuestionTypesEnum.LongText,
+      FormQuestionTypesEnum.Date,
+      FormQuestionTypesEnum.Time,
+      FormQuestionTypesEnum.Email,
+      FormQuestionTypesEnum.Mobile,
+      FormQuestionTypesEnum.NationalCode,
+      FormQuestionTypesEnum.Phone,
+      FormQuestionTypesEnum.PostalCode,
+      FormQuestionTypesEnum.CustomMaskShortText,
+    ];
+    for (const [index, type] of scalarTypes.entries()) {
+      const q = question('scalar-' + index, type);
+      const projection = createLegacyFormulaAnswerStates(makeContext([q], {
+        [q.id]: { value: 'sample' },
+      }));
+      const fid = ('scalar-' + index + '-fid').replace(/-/g, '');
+      expect(projection.answerStates['Q' + fid + '.Text']).toBe('"sample"');
+    }
   });
 });

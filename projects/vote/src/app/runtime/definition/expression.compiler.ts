@@ -1,5 +1,6 @@
 import type { BuiltInFunction, FormulaEngineService } from 'ngx-exp-parser';
 import { createLegacyFormulaFunctions } from '../session/legacy-formula-functions';
+import { cleanUpLegacyFormula, normalizeVoteFormulaSource } from '../session/legacy-formula-normalizer';
 import { ExpressionTargetsEnum } from '@service-proxies/models';
 import type {
   DefinitionDiagnostic,
@@ -12,6 +13,8 @@ export interface CompiledExpression {
   readonly id: string;
   readonly formulaId?: string;
   readonly expressionText: string;
+  /** Strict-normalized source actually passed to the runtime evaluator. */
+  readonly evaluationExpressionText?: string;
   readonly isDynamicFilterTemplate?: boolean;
   readonly actionType: SurveyExpressionDefinition['actionType'];
   readonly targetType: SurveyExpressionDefinition['targetType'];
@@ -33,6 +36,8 @@ export interface CompiledGlobalVariable {
   readonly formulaId?: string;
   readonly title: string;
   readonly expression: string;
+  /** Strict-normalized source actually passed to the runtime evaluator. */
+  readonly evaluationExpression?: string;
   readonly type: SurveyGlobalVariableDefinition['type'];
   readonly isActive: boolean;
   readonly isCompiled: boolean;
@@ -139,6 +144,7 @@ function compileExpression(
     id: source.id,
     formulaId: result.formulaId,
     expressionText: source.expressionText,
+    evaluationExpressionText: result.evaluationExpressionText,
     isDynamicFilterTemplate,
     actionType: source.actionType,
     targetType: source.targetType,
@@ -167,6 +173,7 @@ function compileDynamicFilterTemplate(
   diagnostics: DefinitionDiagnostic[],
 ): {
   formulaId?: string;
+  evaluationExpressionText?: string;
   isCompiled: boolean;
   isVolatile: boolean;
   isValid: boolean;
@@ -182,9 +189,11 @@ function compileDynamicFilterTemplate(
     return { isCompiled: false, isVolatile: false, isValid: !isActive, dependencies: [] };
   }
 
-  const dependencies = [...new Set(expression.match(/@[A-Za-z0-9_.-]+|\[%[^\]]+%\]|\{\{[^}]+\}\}/g) ?? [])];
+  const evaluationExpressionText = cleanUpLegacyFormula(expression).trim();
+  const dependencies = [...new Set(evaluationExpressionText.match(/@[A-Za-z0-9_.-]+|\[%[^\]]+%\]|\{\{[^}]+\}\}/g) ?? [])];
   return {
     formulaId,
+    evaluationExpressionText,
     isCompiled: true,
     isVolatile: false,
     isValid: true,
@@ -201,14 +210,28 @@ function compileGlobalVariable(
 ): CompiledGlobalVariable {
   const path = 'formGlobalVariables[' + index + ']';
   const formulaId = surveyId + '::global-variable::' + source.id;
-  const result = compileFormula(
-    source.expression,
-    source.isActive,
-    formulaId,
-    path,
-    engine,
-    diagnostics,
-  );
+  // LogicService.initializeGlobalVariables deliberately omits these
+  // generated placeholders; they are populated through question initial-value
+  // handling and must not become executable global-variable formulas.
+  const isGeneratedDynamicAnswerInitialValue =
+    source.title.includes('system_initialvalue_dynamicanswer_');
+  const result = isGeneratedDynamicAnswerInitialValue
+    ? {
+        formulaId: undefined,
+        evaluationExpressionText: undefined,
+        isCompiled: false,
+        isVolatile: false,
+        isValid: true,
+        dependencies: [] as readonly string[],
+      }
+    : compileFormula(
+        source.expression,
+        source.isActive,
+        formulaId,
+        path,
+        engine,
+        diagnostics,
+      );
 
   return {
     id: source.id,
@@ -218,8 +241,9 @@ function compileGlobalVariable(
     formulaId: result.formulaId,
     title: source.title,
     expression: source.expression,
+    evaluationExpression: result.evaluationExpressionText,
     type: source.type,
-    isActive: source.isActive,
+    isActive: source.isActive && !isGeneratedDynamicAnswerInitialValue,
     isCompiled: result.isCompiled,
     isVolatile: result.isVolatile,
     isValid: result.isValid,
@@ -236,6 +260,7 @@ function compileFormula(
   diagnostics: DefinitionDiagnostic[],
 ): {
   formulaId?: string;
+  evaluationExpressionText?: string;
   isCompiled: boolean;
   isVolatile: boolean;
   isValid: boolean;
@@ -259,7 +284,13 @@ function compileFormula(
     };
   }
 
-  const formula = engine.registerFormula(formulaId, expression);
+  // Normalize archived equality syntax at the compiler boundary. The runtime
+  // never enables loose equality, even when old definitions still contain ==.
+  // The archived app first ran cleanUpFormula for both expressions and global
+  // variables, then split the resulting text into space-delimited token aliases.
+  // Preserve that source transformation before enforcing Vote's strict equality.
+  const evaluationExpressionText = normalizeVoteFormulaSource(cleanUpLegacyFormula(expression).trim());
+  const formula = engine.registerFormula(formulaId, evaluationExpressionText);
   if (!formula.isValid) {
     diagnostics.push({
       code: 'EXPRESSION_PARSE_FAILED',
@@ -271,6 +302,7 @@ function compileFormula(
 
   return {
     formulaId,
+    evaluationExpressionText,
     isCompiled: formula.isValid,
     isVolatile: formula.isVolatile === true,
     isValid: formula.isValid,

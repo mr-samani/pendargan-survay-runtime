@@ -87,6 +87,13 @@ export class RendererRuntimeSessionBridge {
     return result;
   }
 
+  /** Re-evaluates formulas after a host-owned environment value changes. */
+  refresh(): SurveyRuntimeSessionResult {
+    const result = this.coordinator.refresh();
+    if (!result.applied) this.reportSessionDiagnostics(result);
+    return result;
+  }
+
   previous(): SurveyRuntimeSessionResult {
     const result = this.coordinator.previous();
     if (!result.applied) this.reportSessionDiagnostics(result);

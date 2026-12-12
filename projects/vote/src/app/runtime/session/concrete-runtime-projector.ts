@@ -4,14 +4,20 @@ import type { SurveyDefinition, DefinitionDiagnostic } from '../definition/defin
 import type { SurveyExpressionCompilation } from '../definition/expression.compiler';
 import { evaluateSurveyFully, type SurveyFullEvaluationResult } from '../definition/full-evaluator';
 import { applySurveyActionTransaction, type ActionConflictPolicy } from '../actions/action-transaction';
-import { resolveSurveyVisibility } from '../visibility/visibility-engine';
+import { resolveSurveyVisibility, type SurveyVisibilityResult } from '../visibility/visibility-engine';
 import { validateSurveyAnswers, type SurveyValidationOptions } from '../validation/validation-engine';
 import { buildSurveyFlow, type SurveyFlowMode } from '../flow/flow-engine';
 import type { SurveyLoopRuntimeSnapshot } from '../flow/loop-runtime';
 import { applyAnswerCommands } from '../state/answer-state.reducer';
 import type { AnswerStateSnapshot } from '../state/answer-state.types';
 import { createLegacyQuestionVariableIndex } from './legacy-question-variable-index';
-import { createLegacyFormulaAnswerStates } from './legacy-formula-compatibility';
+import {
+  createLegacyFormulaAnswerStates,
+  replaceLegacyFormulaPipeline,
+  splitLegacyFormulaVariables,
+  type LegacyFormulaEnvironment,
+  type LegacyFormulaVisibility,
+} from './legacy-formula-compatibility';
 import { resolveLegacyDynamicFilterTemplates, type LegacyDynamicFilterUpdate } from './legacy-dynamic-filter';
 import { buildLegacyQuestionExecutionPlan, flattenLegacyQuestionExecutionPlan, type LegacyQuestionExecutionPlan } from './legacy-question-execution-plan';
 import {
@@ -32,6 +38,8 @@ export interface SurveyFormulaEvaluationContext {
   readonly instanceId: string;
   readonly loopVariables: Readonly<Record<string, string>>;
   readonly executionPlan?: LegacyQuestionExecutionPlan;
+  /** Visibility produced by the previous action pass for legacy answer-state tokens. */
+  readonly legacyFormulaVisibility?: LegacyFormulaVisibility;
 }
 export type SurveyFormulaEvaluator = (context: SurveyFormulaEvaluationContext) => SurveyFullEvaluationResult;
 export type SurveyFormulaScopeFactory = (context: SurveyFormulaEvaluationContext) => object;
@@ -40,6 +48,7 @@ export type SurveyFormulaScopeFactory = (context: SurveyFormulaEvaluationContext
 export function createSurveyFormulaEvaluator(
   engine: Pick<FormulaEngineService, 'evaluateExpression' | 'setVariable' | 'deleteVariable' | 'variables'>,
   createScope: SurveyFormulaScopeFactory,
+  createLegacyEnvironment?: (context: SurveyFormulaEvaluationContext) => LegacyFormulaEnvironment,
 ): SurveyFormulaEvaluator {
   let cachedPlan: LegacyQuestionExecutionPlan | undefined;
   let cachedNodeIds: readonly string[] | undefined;
@@ -53,9 +62,51 @@ export function createSurveyFormulaEvaluator(
       }
       executionNodeIds = cachedNodeIds;
     }
-    return evaluateSurveyFully(
-      context.graph, context.expressions, engine, createScope(context), executionNodeIds,
+
+    // Legacy formulas reference flat answer tokens such as @Q123.Text and
+    // [%Amount%]. Project those tokens from the same immutable answer instance
+    // before evaluation; modern namespaced scope expressions pass through intact.
+    const legacyEnvironment = createLegacyEnvironment?.(context) ?? {};
+    const legacyAnswerStates = createLegacyFormulaAnswerStates(context, {
+      ...legacyEnvironment,
+      visibility: context.legacyFormulaVisibility,
+    }).answerStates;
+    const externalGlobalVariables = legacyEnvironment.globalVariables ?? [];
+    const availableExternalVariableTokens = new Set(
+      externalGlobalVariables.map((variable) => '[%' + variable.title + '%]'),
     );
+    const compatibilityEngine = {
+      evaluateExpression: (expression: string, scope: object) => {
+        const variables = splitLegacyFormulaVariables(expression);
+        const globalVariables = [
+          ...context.expressions.globalVariables
+            .filter((variable) => variable.isActive)
+            .map((variable) => ({
+            title: variable.title,
+            result: engine.variables().get(variable.title)?.value ?? null,
+          })),
+          ...externalGlobalVariables,
+        ];
+        const resolved = replaceLegacyFormulaPipeline(
+          expression, variables, legacyAnswerStates, globalVariables,
+        );
+        return engine.evaluateExpression(resolved.formula, scope);
+      },
+      setVariable: engine.setVariable.bind(engine),
+      deleteVariable: engine.deleteVariable.bind(engine),
+      variables: engine.variables.bind(engine),
+    };
+
+    const evaluation = evaluateSurveyFully(
+      context.graph, context.expressions, compatibilityEngine, createScope(context), executionNodeIds,
+      availableExternalVariableTokens,
+    );
+    return externalGlobalVariables.length
+      ? Object.freeze({
+          ...evaluation,
+          externalGlobalVariables: Object.freeze([...externalGlobalVariables]),
+        })
+      : evaluation;
   };
 }
 
@@ -135,6 +186,7 @@ export class ConcreteSurveyRuntimeProjector implements SurveyRuntimeSessionProje
     const activeQuestionIds = new Set(Object.keys(initialAnswers.instances[activeInstanceId]));
     const activeLoop = findActiveLoop(loops, activeInstanceId);
     const seenStates = new Set<string>();
+    let legacyFormulaVisibility: LegacyFormulaVisibility | undefined;
     for (let pass = 0; pass < this.maxActionPasses; pass++) {
       const signature = answerStateSignature(answers, activeInstanceId);
       if (seenStates.has(signature)) {
@@ -150,6 +202,7 @@ export class ConcreteSurveyRuntimeProjector implements SurveyRuntimeSessionProje
           instanceId: activeInstanceId,
           loopVariables: activeLoop?.variables ?? Object.freeze({}),
           executionPlan: this.legacyExecutionPlan!,
+          legacyFormulaVisibility,
         });
       } catch (error) {
         return this.failure(definition, answers, activeInstanceId, 'FORMULA_EVALUATOR_THROWN',
@@ -204,6 +257,7 @@ export class ConcreteSurveyRuntimeProjector implements SurveyRuntimeSessionProje
         definition, answers, activeInstanceId, evaluation.proposedActions,
         { conflictPolicy: this.options.conflictPolicy ?? 'reject' },
       );
+      const nextVisibility = resolveSurveyVisibility(definition, this.expressions, evaluation);
       if (!transaction.answerResult.applied) {
         return this.failureWithDiagnostics(definition, answers, activeInstanceId,
           transaction.resolution.diagnostics.map((item) => ({
@@ -211,11 +265,12 @@ export class ConcreteSurveyRuntimeProjector implements SurveyRuntimeSessionProje
           })));
       }
       if (transaction.answerResult.changedAnswers.length) {
+        legacyFormulaVisibility = toLegacyFormulaVisibility(nextVisibility);
         answers = transaction.answerResult.state;
         continue;
       }
 
-      const visibility = resolveSurveyVisibility(definition, this.expressions, evaluation);
+      const visibility = nextVisibility;
       const dynamicFilterResolution = evaluation.dynamicFilterTemplates?.length
         ? resolveLegacyDynamicFilterTemplates(
           definition,
@@ -241,6 +296,7 @@ export class ConcreteSurveyRuntimeProjector implements SurveyRuntimeSessionProje
           evaluation.globalVariableValues,
           evaluation.formulaResults,
           definition.globalVariables,
+          evaluation.externalGlobalVariables,
         )
         : { updates: Object.freeze([]), diagnostics: Object.freeze([]) };
       const validation = validateSurveyAnswers(
@@ -311,6 +367,26 @@ export class ConcreteSurveyRuntimeProjector implements SurveyRuntimeSessionProje
   }
 }
 
+
+
+function toLegacyFormulaVisibility(visibility: SurveyVisibilityResult): LegacyFormulaVisibility {
+  const questionVisibility: Record<string, boolean> = Object.create(null);
+  const optionVisibility: Record<string, boolean> = Object.create(null);
+  for (const question of visibility.questions) {
+    if (typeof question.isVisible === 'boolean') {
+      questionVisibility[question.questionId] = question.isVisible;
+    }
+    for (const option of question.options) {
+      if (typeof option.isVisible === 'boolean') {
+        optionVisibility[option.optionId] = option.isVisible;
+      }
+    }
+  }
+  return Object.freeze({
+    questionVisibility: Object.freeze(questionVisibility),
+    optionVisibility: Object.freeze(optionVisibility),
+  });
+}
 
 function toGlobalVariableValueRecord(
   evaluation: SurveyFullEvaluationResult,

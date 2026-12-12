@@ -1,0 +1,32 @@
+.region-selector {
+  display: grid;
+  gap: 0.85rem;
+  margin: 1rem 0 1.5rem;
+  padding: 1rem;
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  border-radius: 12px;
+}
+.region-selector h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+}
+.region-selector__field {
+  display: grid;
+  gap: 0.35rem;
+  max-width: 560px;
+}
+.region-selector__field span { font-size: 0.9rem; }
+.region-selector__field select {
+  width: 100%;
+  min-height: 42px;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.region-selector__status { margin: 0; opacity: 0.7; }
+.region-selector__error { margin: 0; color: var(--danger-color, #c0392b); }
+.region-selector__error button { margin-inline-start: 0.5rem; }

@@ -94,6 +94,27 @@ describe('resolveLegacyDynamicFilterTemplates', () => {
     expect(result.updates[0].value).toContain('Owner eq false');
   });
 
+
+  it('resolves query-string globals in dynamic filter templates after configured variables', () => {
+    const queryTemplate: EvaluatedDynamicFilterTemplate = {
+      ...template,
+      expressionText: 'Campaign eq [%Campaign%]',
+      dependencies: ['[%Campaign%]'],
+    };
+    const result = resolveLegacyDynamicFilterTemplates(
+      definition,
+      [queryTemplate],
+      {},
+      [],
+      [],
+      definition.globalVariables,
+      [{ title: 'Campaign', result: 'spring' }],
+    );
+
+    expect(result.diagnostics).toEqual([]);
+    expect(result.updates[0].value).toContain('Campaign eq "spring"');
+  });
+
   it('preserves ambiguous target diagnostics when multiple questions share a target key', () => {
     const duplicateDefinition: SurveyDefinition = {
       ...definition,

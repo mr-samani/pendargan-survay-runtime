@@ -16,6 +16,9 @@ import { compileSurveyDefinition } from './definition.compiler';
 import { buildSurveyDependencyGraph } from './dependency-graph';
 import { compileSurveyExpressions } from './expression.compiler';
 import { evaluateSurveyFully } from './full-evaluator';
+import { createSurveyFormulaEvaluator } from '../session/concrete-runtime-projector';
+import { createInitialAnswerState } from '../state/answer-state.reducer';
+import { createSurveyLoopRuntime } from '../flow/loop-runtime';
 
 function createRuntime(
   evaluate: (expression: string, variables: Map<string, { value: FormulaValue }>) => FormulaValue,
@@ -160,6 +163,285 @@ describe('evaluateSurveyFully', () => {
     ]);
     expect(result.formulaResults).toHaveLength(3);
     expect(result.proposedActions).toHaveLength(1);
+  });
+
+  it('evaluates the strict-normalized formula text rather than the archived loose source', () => {
+    const definition = compileSurveyDefinition(new GetAllFormDetailForViewOutputDto({
+      formGuid: 'strict-evaluator-survey',
+      formExpressions: [
+        new GetFormExpressionDto({
+          uniqueId: 'strict-evaluator-expression',
+          expressionText: '1 == "1"',
+          actionType: ExpressionActionsEnum.Show,
+          targetType: ExpressionTargetsEnum.Question,
+          targetKey: 'question-target',
+          isActive: true,
+        }),
+      ],
+    }));
+    const registerFormula = vi.fn((id: string, expression: string) => ({
+      id, expression, isValid: true, isVolatile: false, dependencies: new Set<string>(),
+    }));
+    const expressions = compileSurveyExpressions(definition, {
+      registerFormula,
+    } as unknown as Pick<FormulaEngineService, 'registerFormula'>);
+    const graph = buildSurveyDependencyGraph(definition, expressions);
+    const runtime = createRuntime((expression) => expression === '1 === "1"');
+
+    const result = evaluateSurveyFully(graph, expressions, runtime.engine, {});
+
+    expect(expressions.expressions[0].expressionText).toBe('1 == "1"');
+    expect(expressions.expressions[0].evaluationExpressionText).toBe('1 === "1"');
+    expect(runtime.evaluateExpression).toHaveBeenCalledWith('1 === "1"', {});
+    expect(result.formulaResults[0].value).toBe(true);
+  });
+
+  it('resolves archived question and global-variable tokens through the production evaluator adapter', () => {
+    const definition = compileSurveyDefinition(new GetAllFormDetailForViewOutputDto({
+      formGuid: 'legacy-formula-evaluator-survey',
+      formQuestions: [
+        new GetFormQuestionQuestionOptionDto({
+          uniqueIdPerForm: 'question-fid',
+          questionType: FormQuestionTypesEnum.ShortText,
+          isActive: true,
+        }),
+      ],
+      formExpressions: [
+        new GetFormExpressionDto({
+          uniqueId: 'legacy-token-expression',
+          expressionText: '@Qquestionfid.Text == "hello" && [%Amount%] > 1',
+          actionType: ExpressionActionsEnum.Show,
+          targetType: ExpressionTargetsEnum.Question,
+          targetKey: 'question-fid',
+          isActive: true,
+        }),
+      ],
+      formGlobalVariables: [
+        new GetFormGlobalVariableDto({
+          uniqueId: 'amount-variable',
+          title: 'Amount',
+          expression: '1 + 1',
+          isActive: true,
+        }),
+      ],
+    }));
+    const registerFormula = vi.fn((id: string, expression: string) => ({
+      id,
+      expression,
+      isValid: true,
+      isVolatile: false,
+      dependencies: new Set(
+        expression.includes('@Qquestionfid.Text')
+          ? ['@Qquestionfid.Text', '[%Amount%]']
+          : [],
+      ),
+    }));
+    const expressions = compileSurveyExpressions(definition, {
+      registerFormula,
+    } as unknown as Pick<FormulaEngineService, 'registerFormula'>);
+    const graph = buildSurveyDependencyGraph(definition, expressions);
+    const initial = createInitialAnswerState(definition.definition);
+    const root = initial.instances['root'];
+    const answers = Object.freeze({
+      ...initial,
+      instances: Object.freeze({
+        ...initial.instances,
+        root: Object.freeze({
+          ...root,
+          'question-fid': Object.freeze({
+            ...root['question-fid'],
+            value: 'hello',
+          }),
+        }),
+      }),
+    });
+    const variables = new Map<string, { name: string; value: FormulaValue }>();
+    const evaluateExpression = vi.fn((expression: string, _scope: object) => ({
+      success: true,
+      value: expression === '1 + 1'
+        ? 2
+        : expression.replace(/\s+/g, ' ').trim() === '"hello" === "hello" && 2 > 1',
+      executionTime: 0.1,
+    }));
+    const setVariable = vi.fn((name: string, value: FormulaValue) => {
+      variables.set(name, { name, value });
+    });
+    const deleteVariable = vi.fn((name: string) => variables.delete(name));
+    const engine = {
+      evaluateExpression,
+      setVariable,
+      deleteVariable,
+      variables: () => variables,
+    } as unknown as Pick<
+      FormulaEngineService,
+      'evaluateExpression' | 'setVariable' | 'deleteVariable' | 'variables'
+    >;
+    const evaluate = createSurveyFormulaEvaluator(engine, () => ({}));
+
+    const result = evaluate({
+      definition: definition.definition,
+      graph,
+      expressions,
+      answers,
+      loops: createSurveyLoopRuntime(definition.definition),
+      instanceId: 'root',
+      loopVariables: Object.freeze({}),
+    });
+
+    expect(result.isValid).toBe(true);
+    expect(evaluateExpression).toHaveBeenNthCalledWith(1, '1 + 1', {});
+    expect(evaluateExpression.mock.calls[1][0].replace(/\s+/g, ' ').trim())
+      .toBe('"hello" === "hello" && 2 > 1');
+    expect(evaluateExpression.mock.calls[1][1]).toEqual({});
+    expect(result.globalVariableValues).toEqual([{ id: 'amount-variable', value: 2 }]);
+    expect(result.proposedActions[0].conditionMet).toBe(true);
+  });
+
+
+  it('substitutes demographic, system and region values through the production formula evaluator', () => {
+    const source = '@Demography.Data.age > 18 && @System.city == "Tehran" && @Region.UniqueId != ""';
+    const definition = compileSurveyDefinition(new GetAllFormDetailForViewOutputDto({
+      formGuid: 'legacy-host-environment-survey',
+      formExpressions: [
+        new GetFormExpressionDto({
+          uniqueId: 'host-environment-expression',
+          expressionText: source,
+          actionType: ExpressionActionsEnum.Show,
+          targetType: ExpressionTargetsEnum.Question,
+          targetKey: 'question-target',
+          isActive: true,
+        }),
+      ],
+    }));
+    const registerFormula = vi.fn((id: string, expression: string) => ({
+      id,
+      expression,
+      isValid: true,
+      isVolatile: false,
+      dependencies: new Set([
+        '@Demography.Data.age',
+        '@System.city',
+        '@Region.UniqueId',
+      ]),
+    }));
+    const expressions = compileSurveyExpressions(definition, {
+      registerFormula,
+    } as unknown as Pick<FormulaEngineService, 'registerFormula'>);
+    const graph = buildSurveyDependencyGraph(definition, expressions);
+    const evaluateExpression = vi.fn((expression: string, _scope: object) => ({
+      success: true,
+      value: expression.trim() === '25 > 18 && "Tehran" === "Tehran" && "a1b2" !== ""',
+      executionTime: 0.1,
+    }));
+    const variables = new Map<string, { name: string; value: FormulaValue }>();
+    const engine = {
+      evaluateExpression,
+      setVariable: (name: string, value: FormulaValue) => variables.set(name, { name, value }),
+      deleteVariable: (name: string) => variables.delete(name),
+      variables: () => variables,
+    } as unknown as Pick<
+      FormulaEngineService,
+      'evaluateExpression' | 'setVariable' | 'deleteVariable' | 'variables'
+    >;
+    const evaluate = createSurveyFormulaEvaluator(
+      engine,
+      () => ({}),
+      () => ({
+        lastRegionChildId: 'a1-b2',
+        demographyFields: [{ namespace: 'age', value: 25, isNumeric: true }],
+        systemFields: [{ namespace: 'city', value: 'Tehran', isNumeric: false }],
+      }),
+    );
+    const initial = createInitialAnswerState(definition.definition);
+
+    const result = evaluate({
+      definition: definition.definition,
+      graph,
+      expressions,
+      answers: initial,
+      loops: createSurveyLoopRuntime(definition.definition),
+      instanceId: 'root',
+      loopVariables: Object.freeze({}),
+    });
+
+    expect(result.isValid).toBe(true);
+    expect(evaluateExpression.mock.calls[0][0].trim())
+      .toBe('25 > 18 && "Tehran" === "Tehran" && "a1b2" !== ""');
+    expect(evaluateExpression.mock.calls[0][1]).toEqual({});
+    expect(result.proposedActions[0].conditionMet).toBe(true);
+  });
+
+
+  it('resolves explicitly supplied query-string globals without treating them as missing dependencies', () => {
+    const definition = compileSurveyDefinition(new GetAllFormDetailForViewOutputDto({
+      formGuid: 'query-global-variable-survey',
+      formGlobalVariables: [
+        new GetFormGlobalVariableDto({
+          uniqueId: 'inactive-campaign',
+          title: 'Campaign',
+          expression: '"inactive"',
+          isActive: false,
+        }),
+      ],
+      formExpressions: [
+        new GetFormExpressionDto({
+          uniqueId: 'query-variable-expression',
+          expressionText: '[%Campaign%] == "spring"',
+          actionType: ExpressionActionsEnum.Show,
+          targetType: ExpressionTargetsEnum.Question,
+          targetKey: 'question-target',
+          isActive: true,
+        }),
+      ],
+    }));
+    const registerFormula = vi.fn((id: string, expression: string) => ({
+      id,
+      expression,
+      isValid: true,
+      isVolatile: false,
+      dependencies: new Set(['[%Campaign%]']),
+    }));
+    const expressions = compileSurveyExpressions(definition, {
+      registerFormula,
+    } as unknown as Pick<FormulaEngineService, 'registerFormula'>);
+    const graph = buildSurveyDependencyGraph(definition, expressions, ['Campaign']);
+    const evaluateExpression = vi.fn((expression: string, _scope: object) => ({
+      success: true,
+      value: expression.trim() === '"spring" === "spring"',
+      executionTime: 0.1,
+    }));
+    const variables = new Map<string, { name: string; value: FormulaValue }>();
+    const engine = {
+      evaluateExpression,
+      setVariable: (name: string, value: FormulaValue) => variables.set(name, { name, value }),
+      deleteVariable: (name: string) => variables.delete(name),
+      variables: () => variables,
+    } as unknown as Pick<
+      FormulaEngineService,
+      'evaluateExpression' | 'setVariable' | 'deleteVariable' | 'variables'
+    >;
+    const evaluate = createSurveyFormulaEvaluator(
+      engine,
+      () => ({}),
+      () => ({
+        globalVariables: [{ title: 'Campaign', result: 'spring' }],
+      }),
+    );
+    const initial = createInitialAnswerState(definition.definition);
+
+    const result = evaluate({
+      definition: definition.definition,
+      graph,
+      expressions,
+      answers: initial,
+      loops: createSurveyLoopRuntime(definition.definition),
+      instanceId: 'root',
+      loopVariables: Object.freeze({}),
+    });
+
+    expect(result.isValid).toBe(true);
+    expect(evaluateExpression.mock.calls[0][0].trim()).toBe('"spring" === "spring"');
+    expect(result.proposedActions[0].conditionMet).toBe(true);
   });
 
   it('does not coerce non-boolean action formula results to true', () => {

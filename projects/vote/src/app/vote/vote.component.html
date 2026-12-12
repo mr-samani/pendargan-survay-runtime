@@ -1,6 +1,9 @@
 @if (isLoading()) {
   Loading...
 } @else {
+  @if (vote.pollData?.hasRegion === true) {
+    <vote-region-selector [formGuid]="vote.formGuid" (selectedRegionChange)="onRegionSelected($event)" />
+  }
   @for (question of vote.questionList(); track question.uniqueId) {
     @if (!question.parentUniqueId && question.canShow() && !question.runtimeEndForm()) {
       <div class="question">

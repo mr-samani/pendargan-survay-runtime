@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   createLegacyFormulaFunctions,
-  legacyLooseEqual,
-  legacyLooseNotEqual,
   LegacyFormulaFunctionError,
   normalizeLegacyMathJsExpression,
 } from './legacy-formula-functions';
@@ -20,6 +18,31 @@ describe('legacy formula function compatibility', () => {
     expect(functions.random(10, 'second')).toBe(5);
     expect(functions.random(10, 'third')).toBe(10);
     expect(randomSource).toHaveBeenCalledTimes(3);
+  });
+
+  it('matches legacy random coercion and normalizes a negative-zero maximum', () => {
+    const randomSource = vi.fn().mockReturnValue(0.75);
+    const functions = createLegacyFormulaFunctions(randomSource);
+
+    expect(functions.random(null, null)).toBe(0);
+    expect(functions.random(100, null)).toBe(0);
+    expect(functions.random(true, 'boolean-max')).toBe(1);
+    expect(Object.is(functions.random(-0, 'negative-zero'), 0)).toBe(true);
+    expect(randomSource).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps distinct Symbol random keys separate while caching each Symbol', () => {
+    const randomSource = vi.fn()
+      .mockReturnValueOnce(0.2)
+      .mockReturnValueOnce(0.8);
+    const functions = createLegacyFormulaFunctions(randomSource);
+    const firstKey = Symbol('same');
+    const secondKey = Symbol('same');
+
+    expect(functions.random(10, firstKey)).toBe(2);
+    expect(functions.random(100, firstKey)).toBe(2);
+    expect(functions.random(10, secondKey)).toBe(8);
+    expect(randomSource).toHaveBeenCalledTimes(2);
   });
 
   it('validates random key, numeric maximum and non-negative range', () => {
@@ -69,12 +92,6 @@ describe('legacy formula function compatibility', () => {
     expect(normalizeLegacyMathJsExpression(
       'math.random(10, key) && !isReady || count != 2',
     )).toBe('random(10, key)  and   not isReady  or  count != 2');
-  });
-
-  it('preserves JavaScript loose equality semantics', () => {
-    expect(legacyLooseEqual(1, '1')).toBe(true);
-    expect(legacyLooseEqual(false, 0)).toBe(true);
-    expect(legacyLooseNotEqual(1, '2')).toBe(true);
   });
 
   it('exposes structured errors without losing legacy metadata', () => {

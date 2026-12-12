@@ -51,6 +51,8 @@ export interface SurveyFullEvaluationResult {
   readonly surveyId: string;
   readonly formulaResults: readonly FormulaExecutionResult[];
   readonly globalVariableValues: readonly EvaluatedGlobalVariable[];
+  /** Host-supplied globals such as query-string variables; excluded from formula effects. */
+  readonly externalGlobalVariables?: readonly { readonly title: string; readonly result: unknown }[];
   readonly dynamicFilterTemplates?: readonly EvaluatedDynamicFilterTemplate[];
   readonly proposedActions: readonly ProposedSurveyAction[];
   readonly diagnostics: readonly DefinitionDiagnostic[];
@@ -109,7 +111,7 @@ function getSurveyFormulaEvaluationPlan(
     if (!expression.formulaId) continue;
     formulaByNode.set(FORMULA_NODE_PREFIX + expression.formulaId, {
       kind: 'expression',
-      expression: expression.expressionText,
+      expression: expression.evaluationExpressionText ?? expression.expressionText,
       source: expression,
     });
   }
@@ -117,7 +119,7 @@ function getSurveyFormulaEvaluationPlan(
     if (!variable.formulaId) continue;
     formulaByNode.set(FORMULA_NODE_PREFIX + variable.formulaId, {
       kind: 'global-variable',
-      expression: variable.expression,
+      expression: variable.evaluationExpression ?? variable.expression,
       source: variable,
     });
   }
@@ -181,6 +183,7 @@ export function evaluateSurveyFully(
   engine: EvaluationEngine,
   scope: object,
   executionNodeIds?: readonly string[],
+  availableExternalVariableTokens: ReadonlySet<string> = new Set<string>(),
 ): SurveyFullEvaluationResult {
   const diagnostics: DefinitionDiagnostic[] = [...graph.diagnostics];
   const formulaResults: FormulaExecutionResult[] = [];
@@ -268,7 +271,7 @@ export function evaluateSurveyFully(
           formulaId: filter.formulaId!,
           targetKey: filter.targetKey,
           formQuestionUniqueId: filter.formQuestionUniqueId,
-          expressionText: filter.expressionText,
+          expressionText: filter.evaluationExpressionText ?? filter.expressionText,
           dependencies: filter.dependencies,
         }, (item) => item.expressionId);
         continue;
@@ -276,9 +279,13 @@ export function evaluateSurveyFully(
 
       let unavailableDependency: string | undefined;
       for (const dependency of unavailableDependenciesByNode.get(nodeId) ?? []) {
+        const externalToken = dependency.nodeId.startsWith('external:variable:')
+          ? dependency.nodeId.slice('external:variable:'.length)
+          : undefined;
+        if (externalToken && availableExternalVariableTokens.has(externalToken)) continue;
         if (!dependency.variableId || unavailableVariables.has(dependency.variableId)) {
-          // An unresolved external variable is always unavailable; a resolved
-          // variable is unavailable only when its evaluation failed or is inactive.
+          // An unresolved external variable is unavailable unless the host has
+          // supplied it explicitly (for example, an archived query-string value).
           unavailableDependency = dependency.nodeId;
           break;
         }
