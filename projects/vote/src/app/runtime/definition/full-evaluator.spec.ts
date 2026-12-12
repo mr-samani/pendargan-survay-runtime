@@ -182,7 +182,7 @@ describe('evaluateSurveyFully', () => {
     const expressions = compileSurveyExpressions(definition, {
       registerFormula,
     } as unknown as Pick<FormulaEngineService, 'registerFormula'>);
-    const graph = buildSurveyDependencyGraph(definition.definition, expressions);
+    const graph = buildSurveyDependencyGraph(definition, expressions);
     const runtime = createRuntime((expression) => expression === '1 === "1"');
 
     const result = evaluateSurveyFully(graph, expressions, runtime.engine, {});
