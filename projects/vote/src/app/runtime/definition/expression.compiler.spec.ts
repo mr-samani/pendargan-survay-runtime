@@ -155,7 +155,7 @@ describe('compileSurveyExpressions', () => {
     const compilation = compileSurveyExpressions(definition, engine);
     expect(compilation.isValid).toBe(true);
     expect(compilation.expressions[0].evaluationExpressionText).toBe(
-      'customer.profile.active && !customer.disabled && random(10, "stable-key") === random(100, "stable-key") && total >= 2',
+      'customer.profile.active && ! customer.disabled && random ( 10, "stable-key" ) === random ( 100, "stable-key" ) && total >= 2',
     );
 
     const evaluation = engine.evaluateExpression(
