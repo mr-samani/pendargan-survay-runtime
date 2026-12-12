@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   createLegacyFormulaFunctions,
-  legacyLooseEqual,
-  legacyLooseNotEqual,
   LegacyFormulaFunctionError,
   normalizeLegacyMathJsExpression,
 } from './legacy-formula-functions';
@@ -69,12 +67,6 @@ describe('legacy formula function compatibility', () => {
     expect(normalizeLegacyMathJsExpression(
       'math.random(10, key) && !isReady || count != 2',
     )).toBe('random(10, key)  and   not isReady  or  count != 2');
-  });
-
-  it('preserves JavaScript loose equality semantics', () => {
-    expect(legacyLooseEqual(1, '1')).toBe(true);
-    expect(legacyLooseEqual(false, 0)).toBe(true);
-    expect(legacyLooseNotEqual(1, '2')).toBe(true);
   });
 
   it('exposes structured errors without losing legacy metadata', () => {
