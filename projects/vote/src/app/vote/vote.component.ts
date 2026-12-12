@@ -187,13 +187,21 @@ export class VoteComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const queryGlobalVariables = toLegacyQueryGlobalVariables(
+      this.route.snapshot.queryParams,
+      resp.formGlobalVariables,
+    );
     const expressions = compileSurveyExpressions(definitionCompilation, this.vote.engine);
     if (!expressions.isValid) {
       console.warn('[Survey runtime] Expression compilation rejected:', expressions.diagnostics);
       return;
     }
 
-    const graph = buildSurveyDependencyGraph(definitionCompilation, expressions);
+    const graph = buildSurveyDependencyGraph(
+      definitionCompilation,
+      expressions,
+      queryGlobalVariables.map((variable) => variable.title),
+    );
     if (!graph.isValid) {
       console.warn('[Survey runtime] Dependency graph rejected:', graph.diagnostics);
       return;
@@ -238,10 +246,7 @@ export class VoteComponent implements OnInit, OnDestroy {
           resp.demographyData?.dynamicJsonData,
         ),
         systemFields: toLegacyFormulaFields(resp.systemData),
-        globalVariables: toLegacyQueryGlobalVariables(
-          this.route.snapshot.queryParams,
-          resp.formGlobalVariables,
-        ),
+        globalVariables: queryGlobalVariables,
       }),
     );
     this.vote.retailAuditFormulaContextFactory = () => {
