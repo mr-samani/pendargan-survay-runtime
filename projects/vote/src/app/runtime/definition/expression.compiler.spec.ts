@@ -135,6 +135,41 @@ describe('compileSurveyExpressions', () => {
     );
   });
 
+  it('evaluates safe legacy Math calls, nested properties, missing values and logical operators through the runtime parser', () => {
+    TestBed.configureTestingModule({ providers: [FormulaEngineService] });
+    const engine = TestBed.inject(FormulaEngineService);
+    const definition = compileSurveyDefinition(new GetAllFormDetailForViewOutputDto({
+      formGuid: 'safe-legacy-parser',
+      formExpressions: [
+        new GetFormExpressionDto({
+          uniqueId: 'safe-legacy-expression',
+          expressionText: 'customer.profile.active && !customer.disabled && customer.missing !== true && Math.random(10, "stable-key") === random(100, "stable-key") && total >= 2',
+          actionType: ExpressionActionsEnum.Show,
+          targetType: ExpressionTargetsEnum.Question,
+          targetKey: 'question-a',
+          isActive: true,
+        }),
+      ],
+    }));
+
+    const compilation = compileSurveyExpressions(definition, engine);
+    expect(compilation.isValid).toBe(true);
+    expect(compilation.expressions[0].evaluationExpressionText).toBe(
+      'customer.profile.active && !customer.disabled && customer.missing !== true && random(10, "stable-key") === random(100, "stable-key") && total >= 2',
+    );
+
+    const evaluation = engine.evaluateExpression(
+      compilation.expressions[0].evaluationExpressionText!,
+      {
+        customer: { profile: { active: true }, disabled: false },
+        total: 2,
+      },
+    );
+
+    expect(evaluation.success).toBe(true);
+    expect(evaluation.value).toBe(true);
+  });
+
   it('keeps Vote formula comparisons strictly typed', () => {
     TestBed.configureTestingModule({ providers: [FormulaEngineService] });
     const engine = TestBed.inject(FormulaEngineService);
