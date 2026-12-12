@@ -294,6 +294,7 @@ export class ConcreteSurveyRuntimeProjector implements SurveyRuntimeSessionProje
           evaluation.globalVariableValues,
           evaluation.formulaResults,
           definition.globalVariables,
+          evaluation.externalGlobalVariables,
         )
         : { updates: Object.freeze([]), diagnostics: Object.freeze([]) };
       const validation = validateSurveyAnswers(
