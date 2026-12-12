@@ -256,7 +256,7 @@ describe('evaluateSurveyFully', () => {
       }),
     });
     const variables = new Map<string, { name: string; value: FormulaValue }>();
-    const evaluateExpression = vi.fn((expression: string) => ({
+    const evaluateExpression = vi.fn((expression: string, _scope: object) => ({
       success: true,
       value: expression === '1 + 1'
         ? 2
