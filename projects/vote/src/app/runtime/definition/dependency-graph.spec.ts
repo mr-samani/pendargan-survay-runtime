@@ -117,20 +117,20 @@ describe('buildSurveyDependencyGraph', () => {
           new GetFormGlobalVariableDto({
             uniqueIdPerForm: 'a',
             title: 'A',
-            expression: 'formula-a',
+            expression: 'calc-a',
             isActive: true,
           }),
           new GetFormGlobalVariableDto({
             uniqueIdPerForm: 'b',
             title: 'B',
-            expression: 'formula-b',
+            expression: 'calc-b',
             isActive: true,
           }),
         ],
       }),
       {
-        'formula-a': ['[%b%]'],
-        'formula-b': ['[%a%]'],
+        'calc-a': ['[%b%]'],
+        'calc-b': ['[%a%]'],
       },
     );
 
