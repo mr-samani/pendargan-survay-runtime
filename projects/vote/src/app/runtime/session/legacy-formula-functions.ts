@@ -135,12 +135,3 @@ export function normalizeLegacyMathJsExpression(expression: string): string {
     .replace(/\|\|/g, ' or ');
 }
 
-/** The old mathjs instance deliberately used JavaScript loose equality. */
-export function legacyLooseEqual(left: unknown, right: unknown): boolean {
-  // Compatibility is intentional: this mirrors the archived loose-equality override.
-  // eslint-disable-next-line eqeqeq
-  return left == right;
-}
-export function legacyLooseNotEqual(left: unknown, right: unknown): boolean {
-  return !legacyLooseEqual(left, right);
-}
