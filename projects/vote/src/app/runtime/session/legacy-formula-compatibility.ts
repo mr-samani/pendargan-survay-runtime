@@ -18,6 +18,8 @@ export interface LegacyFormulaVisibility {
 
 export interface LegacyFormulaEnvironment {
   readonly lastRegionChildId?: string | null;
+  /** Query-string variables appended after configured variables by the archived initializer. */
+  readonly globalVariables?: readonly { readonly title: string; readonly result: unknown }[];
   readonly demographyFields?: readonly LegacyFormulaFieldValue[];
   readonly systemFields?: readonly LegacyFormulaFieldValue[];
   readonly visibility?: LegacyFormulaVisibility;
