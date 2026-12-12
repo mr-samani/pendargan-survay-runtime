@@ -20,6 +20,17 @@ describe('legacy formula function compatibility', () => {
     expect(randomSource).toHaveBeenCalledTimes(3);
   });
 
+  it('matches legacy random coercion and normalizes a negative-zero maximum', () => {
+    const randomSource = vi.fn().mockReturnValue(0.75);
+    const functions = createLegacyFormulaFunctions(randomSource);
+
+    expect(functions.random(null, null)).toBe(0);
+    expect(functions.random(100, null)).toBe(0);
+    expect(functions.random(true, 'boolean-max')).toBe(1);
+    expect(Object.is(functions.random(-0, 'negative-zero'), 0)).toBe(true);
+    expect(randomSource).toHaveBeenCalledTimes(3);
+  });
+
   it('validates random key, numeric maximum and non-negative range', () => {
     const functions = createLegacyFormulaFunctions(() => 0.5);
     expect(() => functions.random(10)).toThrowError(
