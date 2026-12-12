@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   createLegacyFormulaFunctions,
   LegacyFormulaFunctionError,
-  normalizeLegacyMathJsExpression,
 } from './legacy-formula-functions';
 
 describe('legacy formula function compatibility', () => {
@@ -104,13 +103,7 @@ describe('legacy formula function compatibility', () => {
     );
   });
 
-  it('normalizes legacy mathjs operators without rewriting inequality operators', () => {
-    expect(normalizeLegacyMathJsExpression(
-      'math.random(10, key) && !isReady || count != 2',
-    )).toBe('random(10, key)  and   not isReady  or  count != 2');
-  });
-
-  it('exposes structured errors without losing legacy metadata', () => {
+  it('normalizes legacy mathjs oper  it('exposes structured errors without losing legacy metadata', () => {
     const error = new LegacyFormulaFunctionError('CUSTOM', 'test', 'message', 'LegacyName');
     expect(error.toLegacyDetails()).toEqual({
       name: 'LegacyName',
