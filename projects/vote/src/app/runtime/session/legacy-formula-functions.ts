@@ -84,7 +84,7 @@ export function createLegacyFormulaFunctions(
     }
     const cacheKey = String(key);
     if (!randomValues.has(cacheKey)) {
-      randomValues.set(cacheKey, Math.round(randomSource() * maximum));
+      randomValues.set(cacheKey, Math.round(0 + randomSource() * maximum));
     }
     return randomValues.get(cacheKey)!;
   };
