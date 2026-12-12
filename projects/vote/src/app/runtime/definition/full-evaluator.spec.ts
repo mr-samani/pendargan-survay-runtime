@@ -330,7 +330,7 @@ describe('evaluateSurveyFully', () => {
     const graph = buildSurveyDependencyGraph(definition, expressions);
     const evaluateExpression = vi.fn((expression: string, _scope: object) => ({
       success: true,
-      value: expression === '25 > 18 && "Tehran" === "Tehran" && "a1b2" !== ""',
+      value: expression.trim() === '25 > 18 && "Tehran" === "Tehran" && "a1b2" !== ""',
       executionTime: 0.1,
     }));
     const variables = new Map<string, { name: string; value: FormulaValue }>();
