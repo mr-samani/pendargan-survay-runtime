@@ -54,6 +54,9 @@ export function createLegacyFormulaFunctions(
     }
   }
 
+  const toPropertyKey = (key: unknown): string | symbol =>
+    Reflect.ownKeys({ [key as PropertyKey]: true })[0] as string | symbol;
+
   const random = (max: unknown, key?: unknown): number => {
     if (key === undefined) {
       throw new LegacyFormulaFunctionError(
@@ -82,9 +85,9 @@ export function createLegacyFormulaFunctions(
         'NegativeParameter',
       );
     }
-    // Object-property keys in the archived implementation preserve Symbols;
-    // stringify every other key to retain JavaScript property-key coercion.
-    const cacheKey = typeof key === 'symbol' ? key : String(key);
+    // Match JavaScript ToPropertyKey: objects may coerce to a Symbol through
+    // Symbol.toPrimitive, while ordinary keys become strings.
+    const cacheKey = toPropertyKey(key);
     if (!randomValues.has(cacheKey)) {
       randomValues.set(cacheKey, Math.round(0 + randomSource() * maximum));
     }
