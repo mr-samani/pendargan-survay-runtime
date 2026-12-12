@@ -1095,11 +1095,14 @@ function toLegacyFormulaFields(
 /** Adds query parameters after configured variables, matching LogicService precedence. */
 function toLegacyQueryGlobalVariables(
   queryParams: Params,
-  configuredVariables: readonly { readonly title?: string | null }[] | null | undefined,
+  configuredVariables: readonly { readonly title?: string | null; readonly isActive?: boolean }[] | null | undefined,
 ): readonly { readonly title: string; readonly result: unknown }[] {
   const configuredTitles = new Set((configuredVariables ?? [])
+    .filter((item) => item.isActive === true)
     .map((item) => item.title)
-    .filter((title): title is string => typeof title === 'string'));
+    .filter((title): title is string =>
+      typeof title === 'string' && !title.includes('system_initialvalue_dynamicanswer_'),
+    ));
   return Object.freeze(Object.entries(queryParams).flatMap(([rawTitle, rawValue]) => {
     const title = cleanUpLegacyFormula(rawTitle).trim();
     if (!title || configuredTitles.has(title)) return [];
