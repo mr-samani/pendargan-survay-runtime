@@ -50,9 +50,7 @@ describe('legacy formula function compatibility', () => {
       .mockReturnValueOnce(0.7);
     const functions = createLegacyFormulaFunctions(randomSource);
     const symbolKey = Symbol('coerced');
-    const objectKey = {
-      [Symbol.toPrimitive]: () => symbolKey,
-    };
+    const objectKey = { [Symbol.toPrimitive]: () => symbolKey };
 
     expect(functions.random(10, objectKey)).toBe(3);
     expect(functions.random(100, symbolKey)).toBe(3);
@@ -103,7 +101,7 @@ describe('legacy formula function compatibility', () => {
     );
   });
 
-  it('normalizes legacy mathjs oper  it('exposes structured errors without losing legacy metadata', () => {
+  it('exposes structured errors without losing legacy metadata', () => {
     const error = new LegacyFormulaFunctionError('CUSTOM', 'test', 'message', 'LegacyName');
     expect(error.toLegacyDetails()).toEqual({
       name: 'LegacyName',
@@ -112,5 +110,4 @@ describe('legacy formula function compatibility', () => {
       message: 'message',
     });
   });
-
 });
