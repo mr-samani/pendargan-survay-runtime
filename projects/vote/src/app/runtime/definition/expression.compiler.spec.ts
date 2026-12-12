@@ -166,7 +166,7 @@ describe('compileSurveyExpressions', () => {
       },
     );
 
-    expect(evaluation.success).toBe(true);
+    expect(evaluation.success, evaluation.error).toBe(true);
     expect(evaluation.value).toBe(true);
   });
 
