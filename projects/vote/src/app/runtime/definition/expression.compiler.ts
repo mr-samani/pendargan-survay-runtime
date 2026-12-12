@@ -1,5 +1,6 @@
 import type { BuiltInFunction, FormulaEngineService } from 'ngx-exp-parser';
 import { createLegacyFormulaFunctions } from '../session/legacy-formula-functions';
+import { normalizeVoteStrictEquality } from '../session/legacy-formula-normalizer';
 import { ExpressionTargetsEnum } from '@service-proxies/models';
 import type {
   DefinitionDiagnostic,
@@ -259,7 +260,9 @@ function compileFormula(
     };
   }
 
-  const formula = engine.registerFormula(formulaId, expression);
+  // Normalize archived equality syntax at the compiler boundary. The runtime
+  // never enables loose equality, even when old definitions still contain ==.
+  const formula = engine.registerFormula(formulaId, normalizeVoteStrictEquality(expression));
   if (!formula.isValid) {
     diagnostics.push({
       code: 'EXPRESSION_PARSE_FAILED',
