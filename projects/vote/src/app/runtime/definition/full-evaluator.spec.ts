@@ -162,6 +162,37 @@ describe('evaluateSurveyFully', () => {
     expect(result.proposedActions).toHaveLength(1);
   });
 
+  it('evaluates the strict-normalized formula text rather than the archived loose source', () => {
+    const definition = compileSurveyDefinition(new GetAllFormDetailForViewOutputDto({
+      formGuid: 'strict-evaluator-survey',
+      formExpressions: [
+        new GetFormExpressionDto({
+          uniqueId: 'strict-evaluator-expression',
+          expressionText: '1 == "1"',
+          actionType: ExpressionActionsEnum.Show,
+          targetType: ExpressionTargetsEnum.Question,
+          targetKey: 'question-target',
+          isActive: true,
+        }),
+      ],
+    }));
+    const registerFormula = vi.fn((id: string, expression: string) => ({
+      id, expression, isValid: true, isVolatile: false, dependencies: new Set<string>(),
+    }));
+    const expressions = compileSurveyExpressions(definition, {
+      registerFormula,
+    } as unknown as Pick<FormulaEngineService, 'registerFormula'>);
+    const graph = buildSurveyDependencyGraph(definition.definition, expressions);
+    const runtime = createRuntime((expression) => expression === '1 === "1"');
+
+    const result = evaluateSurveyFully(graph, expressions, runtime.engine, {});
+
+    expect(expressions.expressions[0].expressionText).toBe('1 == "1"');
+    expect(expressions.expressions[0].evaluationExpressionText).toBe('1 === "1"');
+    expect(runtime.evaluateExpression).toHaveBeenCalledWith('1 === "1"', {});
+    expect(result.formulaResults[0].value).toBe(true);
+  });
+
   it('does not coerce non-boolean action formula results to true', () => {
     const { expressions, graph } = createCompiledSurvey();
     const runtime = createRuntime((expression) => expression === 'condition-source' ? 1 : 10);
