@@ -375,6 +375,14 @@ describe('evaluateSurveyFully', () => {
   it('resolves explicitly supplied query-string globals without treating them as missing dependencies', () => {
     const definition = compileSurveyDefinition(new GetAllFormDetailForViewOutputDto({
       formGuid: 'query-global-variable-survey',
+      formGlobalVariables: [
+        new GetFormGlobalVariableDto({
+          uniqueId: 'inactive-campaign',
+          title: 'Campaign',
+          expression: '"inactive"',
+          isActive: false,
+        }),
+      ],
       formExpressions: [
         new GetFormExpressionDto({
           uniqueId: 'query-variable-expression',
