@@ -273,7 +273,7 @@ function compileFormula(
   // The archived app first ran cleanUpFormula for both expressions and global
   // variables, then split the resulting text into space-delimited token aliases.
   // Preserve that source transformation before enforcing Vote's strict equality.
-  const evaluationExpressionText = normalizeVoteFormulaSource(cleanUpLegacyFormula(expression));
+  const evaluationExpressionText = normalizeVoteFormulaSource(cleanUpLegacyFormula(expression).trim());
   const formula = engine.registerFormula(formulaId, evaluationExpressionText);
   if (!formula.isValid) {
     diagnostics.push({
