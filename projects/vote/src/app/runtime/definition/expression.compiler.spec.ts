@@ -226,6 +226,61 @@ describe('compileSurveyExpressions', () => {
       .toBe('1 == "1" && true != 1 && total >= 2 && total <= 5');
   });
 
+
+  it('applies the archived cleanup pass before token dependency compilation', () => {
+    const registerFormula = vi.fn((id: string, expression: string) => ({
+      id,
+      expression,
+      isValid: true,
+      isVolatile: false,
+      dependencies: new Set(
+        expression.includes('@Qquestionfid.Text') ? ['@Qquestionfid.Text'] : [],
+      ),
+    }));
+    const definition = compileSurveyDefinition(new GetAllFormDetailForViewOutputDto({
+      formGuid: 'archived-cleanup-before-compile',
+      formExpressions: [
+        new GetFormExpressionDto({
+          uniqueId: 'compact-expression',
+          expressionText: '@Qquestionfid.Text=="hello"&&total>=2',
+          actionType: ExpressionActionsEnum.Show,
+          targetType: ExpressionTargetsEnum.Question,
+          targetKey: 'question-a',
+          isActive: true,
+        }),
+        new GetFormExpressionDto({
+          uniqueId: 'dynamic-filter',
+          expressionText: 'Category eq @Qquestionfid.Text',
+          targetType: ExpressionTargetsEnum.FilterDynamicAnswer,
+          targetKey: 'question-b',
+          isActive: true,
+        }),
+      ],
+      formGlobalVariables: [
+        new GetFormGlobalVariableDto({
+          uniqueId: 'compact-variable',
+          title: 'Compact',
+          expression: '@Qquestionfid.Number+1',
+          isActive: true,
+        }),
+      ],
+    }));
+
+    const result = compileSurveyExpressions(definition, {
+      registerFormula,
+    } as unknown as Pick<FormulaEngineService, 'registerFormula'>);
+
+    expect(result.isValid).toBe(true);
+    expect(result.expressions[0].evaluationExpressionText)
+      .toBe('@Qquestionfid.Text === "hello" && total >= 2');
+    expect(result.expressions[1].evaluationExpressionText)
+      .toBe('Category eq @Qquestionfid.Text');
+    expect(result.globalVariables[0].evaluationExpression)
+      .toBe('@Qquestionfid.Number + 1');
+    expect(result.expressions[0].dependencies).toContain('@Qquestionfid.Text');
+    expect(registerFormula).toHaveBeenCalledTimes(2);
+  });
+
   it('reports invalid active expressions as errors and inactive ones as warnings', () => {
     const registerFormula = vi.fn((id: string, expression: string) => ({
       id,
