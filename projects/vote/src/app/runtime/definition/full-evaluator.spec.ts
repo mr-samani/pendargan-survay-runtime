@@ -297,6 +297,81 @@ describe('evaluateSurveyFully', () => {
     expect(result.proposedActions[0].conditionMet).toBe(true);
   });
 
+
+  it('substitutes demographic, system and region values through the production formula evaluator', () => {
+    const source = '@Demography.Data.age > 18 && @System.city == "Tehran" && @Region.UniqueId != ""';
+    const definition = compileSurveyDefinition(new GetAllFormDetailForViewOutputDto({
+      formGuid: 'legacy-host-environment-survey',
+      formExpressions: [
+        new GetFormExpressionDto({
+          uniqueId: 'host-environment-expression',
+          expressionText: source,
+          actionType: ExpressionActionsEnum.Show,
+          targetType: ExpressionTargetsEnum.Question,
+          targetKey: 'question-target',
+          isActive: true,
+        }),
+      ],
+    }));
+    const registerFormula = vi.fn((id: string, expression: string) => ({
+      id,
+      expression,
+      isValid: true,
+      isVolatile: false,
+      dependencies: new Set([
+        '@Demography.Data.age',
+        '@System.city',
+        '@Region.UniqueId',
+      ]),
+    }));
+    const expressions = compileSurveyExpressions(definition, {
+      registerFormula,
+    } as unknown as Pick<FormulaEngineService, 'registerFormula'>);
+    const graph = buildSurveyDependencyGraph(definition, expressions);
+    const evaluateExpression = vi.fn((expression: string, _scope: object) => ({
+      success: true,
+      value: expression === '25 > 18 && "Tehran" === "Tehran" && "a1b2" !== ""',
+      executionTime: 0.1,
+    }));
+    const variables = new Map<string, { name: string; value: FormulaValue }>();
+    const engine = {
+      evaluateExpression,
+      setVariable: (name: string, value: FormulaValue) => variables.set(name, { name, value }),
+      deleteVariable: (name: string) => variables.delete(name),
+      variables: () => variables,
+    } as unknown as Pick<
+      FormulaEngineService,
+      'evaluateExpression' | 'setVariable' | 'deleteVariable' | 'variables'
+    >;
+    const evaluate = createSurveyFormulaEvaluator(
+      engine,
+      () => ({}),
+      () => ({
+        lastRegionChildId: 'a1-b2',
+        demographyFields: [{ namespace: 'age', value: 25, isNumeric: true }],
+        systemFields: [{ namespace: 'city', value: 'Tehran', isNumeric: false }],
+      }),
+    );
+    const initial = createInitialAnswerState(definition.definition);
+
+    const result = evaluate({
+      definition: definition.definition,
+      graph,
+      expressions,
+      answers: initial,
+      loops: createSurveyLoopRuntime(definition.definition),
+      instanceId: 'root',
+      loopVariables: Object.freeze({}),
+    });
+
+    expect(result.isValid).toBe(true);
+    expect(evaluateExpression).toHaveBeenCalledWith(
+      '25 > 18 && "Tehran" === "Tehran" && "a1b2" !== ""',
+      {},
+    );
+    expect(result.proposedActions[0].conditionMet).toBe(true);
+  });
+
   it('does not coerce non-boolean action formula results to true', () => {
     const { expressions, graph } = createCompiledSurvey();
     const runtime = createRuntime((expression) => expression === 'condition-source' ? 1 : 10);
