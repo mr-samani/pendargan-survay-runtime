@@ -261,6 +261,7 @@ export function buildSurveyDependencyGraph(
           optionByFid,
           globalVariableByReference,
           graph,
+          externalGlobalVariableTitleSet,
         );
         if (sourceNode) addEdge(graph, sourceNode, formulaId, 'reads');
       }
