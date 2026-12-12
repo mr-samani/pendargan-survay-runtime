@@ -17,6 +17,7 @@ import { buildSurveyDependencyGraph } from './dependency-graph';
 function compileGraph(
   response: GetAllFormDetailForViewOutputDto,
   dependencies: Readonly<Record<string, readonly string[]>>,
+  externalGlobalVariableTitles: readonly string[] = [],
 ) {
   const definition = compileSurveyDefinition(response);
   const registerFormula = vi.fn((id: string, expression: string) => ({
@@ -31,7 +32,7 @@ function compileGraph(
   return {
     definition,
     expressions,
-    graph: buildSurveyDependencyGraph(definition, expressions),
+    graph: buildSurveyDependencyGraph(definition, expressions, externalGlobalVariableTitles),
   };
 }
 
@@ -199,6 +200,28 @@ describe('buildSurveyDependencyGraph', () => {
       'scope:System.city',
       'scope:Region.UniqueId',
     ]));
+  });
+
+
+  it('resolves explicitly supplied query-string variables as host scope inputs', () => {
+    const { graph } = compileGraph(
+      new GetAllFormDetailForViewOutputDto({
+        formGuid: 'query-variable-dependency',
+        formExpressions: [
+          new GetFormExpressionDto({
+            uniqueId: 'query-variable-expression',
+            expressionText: '[%Campaign%] === "spring"',
+            isActive: true,
+          }),
+        ],
+      }),
+      { '[%Campaign%] === "spring"': ['[%Campaign%]'] },
+      ['Campaign'],
+    );
+
+    expect(graph.isValid).toBe(true);
+    expect(graph.diagnostics).toEqual([]);
+    expect(graph.nodes.map((node) => node.id)).toContain('scope:query-variable:campaign');
   });
 
   it('handles long dependency chains with iterative traversal', () => {
