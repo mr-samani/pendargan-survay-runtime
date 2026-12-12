@@ -396,7 +396,7 @@ describe('evaluateSurveyFully', () => {
     const expressions = compileSurveyExpressions(definition, {
       registerFormula,
     } as unknown as Pick<FormulaEngineService, 'registerFormula'>);
-    const graph = buildSurveyDependencyGraph(definition, expressions);
+    const graph = buildSurveyDependencyGraph(definition, expressions, ['Campaign']);
     const evaluateExpression = vi.fn((expression: string, _scope: object) => ({
       success: true,
       value: expression.trim() === '"spring" === "spring"',
