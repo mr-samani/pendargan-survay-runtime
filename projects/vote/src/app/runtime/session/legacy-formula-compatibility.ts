@@ -234,7 +234,7 @@ export function createLegacyFormulaAnswerStates(
             if (!field) continue;
             states['Q' + fid + '.Data.' + namespace] = field['isNumeric'] === true
               ? numericValue(raw)
-              : quote(raw === null || raw === undefined ? '' : String(raw));
+              : quote(String(raw));
           }
         }
         break;
