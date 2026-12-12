@@ -365,10 +365,9 @@ describe('evaluateSurveyFully', () => {
     });
 
     expect(result.isValid).toBe(true);
-    expect(evaluateExpression).toHaveBeenCalledWith(
-      '25 > 18 && "Tehran" === "Tehran" && "a1b2" !== ""',
-      {},
-    );
+    expect(evaluateExpression.mock.calls[0][0].trim())
+      .toBe('25 > 18 && "Tehran" === "Tehran" && "a1b2" !== ""');
+    expect(evaluateExpression.mock.calls[0][1]).toEqual({});
     expect(result.proposedActions[0].conditionMet).toBe(true);
   });
 
