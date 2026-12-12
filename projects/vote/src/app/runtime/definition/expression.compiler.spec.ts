@@ -145,6 +145,51 @@ describe('compileSurveyExpressions', () => {
     expect(engine.eval('true === 1')).toBe(false);
     expect(engine.eval('true !== 1')).toBe(true);
   });
+ 
+  it('normalizes archived equality syntax to strict operators before parser registration', () => {
+    const registerFormula = vi.fn((id: string, expression: string) => ({
+      id, expression, isValid: true, isVolatile: false, dependencies: new Set<string>(),
+    }));
+    const engine = { registerFormula } as unknown as Pick<FormulaEngineService, 'registerFormula'>;
+    const definition = compileSurveyDefinition(new GetAllFormDetailForViewOutputDto({
+      formGuid: 'strict-legacy-equality',
+      formExpressions: [
+        new GetFormExpressionDto({
+          uniqueId: 'legacy-equality',
+          expressionText: '1 == "1" && true != 1 && total >= 2 && total <= 5',
+          actionType: ExpressionActionsEnum.Show,
+          targetType: ExpressionTargetsEnum.Question,
+          targetKey: 'question-a',
+          formExpressionType: FormExpressionTypeEnum.InsideForm,
+          isActive: true,
+        }),
+      ],
+      formGlobalVariables: [
+        new GetFormGlobalVariableDto({
+          uniqueId: 'legacy-variable-equality',
+          title: 'isSame',
+          expression: 'value = "1"',
+          isActive: true,
+        }),
+      ],
+    }));
+
+    const result = compileSurveyExpressions(definition, engine);
+
+    expect(result.isValid).toBe(true);
+    expect(registerFormula).toHaveBeenNthCalledWith(
+      1,
+      'strict-legacy-equality::expression::legacy-equality',
+      '1 === "1" && true !== 1 && total >= 2 && total <= 5',
+    );
+    expect(registerFormula).toHaveBeenNthCalledWith(
+      2,
+      'strict-legacy-equality::global-variable::legacy-variable-equality',
+      'value === "1"',
+    );
+    expect(result.expressions[0].expressionText)
+      .toBe('1 == "1" && true != 1 && total >= 2 && total <= 5');
+  });
 
   it('reports invalid active expressions as errors and inactive ones as warnings', () => {
     const registerFormula = vi.fn((id: string, expression: string) => ({
