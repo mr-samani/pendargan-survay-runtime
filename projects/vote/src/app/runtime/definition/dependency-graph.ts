@@ -308,17 +308,21 @@ function resolveDependency(
 
   if (dependency.startsWith('[%') && dependency.endsWith('%]')) {
     const name = dependency.slice(2, -2);
+    const matches = globalVariableByReference.get(name) ?? globalVariableByReference.get(name.toLowerCase()) ?? [];
+    // Active configured variables have the same precedence as the runtime
+    // replacement pipeline. Query-string values are only a fallback when no
+    // active configured variable resolves this title.
+    const activeMatches = matches.filter((item) => item.isActive);
+    if (activeMatches.length === 1) return globalVariableNodeId(activeMatches[0].id);
+    if (activeMatches.length > 1) {
+      addDiagnostic(graph, 'AMBIGUOUS_GLOBAL_VARIABLE_REFERENCE', 'error', dependency,
+        'The variable reference matches more than one active global variable.');
+      return addExternalNode(graph, 'variable', dependency);
+    }
     if (externalGlobalVariableTitles.has(name.toLowerCase())) {
       const scopeId = 'scope:query-variable:' + name.toLowerCase();
       addNode(graph, { id: scopeId, kind: 'scope-input', path: dependency });
       return scopeId;
-    }
-    const matches = globalVariableByReference.get(name) ?? globalVariableByReference.get(name.toLowerCase()) ?? [];
-    if (matches.length === 1) return globalVariableNodeId(matches[0].id);
-    if (matches.length > 1) {
-      addDiagnostic(graph, 'AMBIGUOUS_GLOBAL_VARIABLE_REFERENCE', 'error', dependency,
-        'The variable reference matches more than one global variable.');
-      return addExternalNode(graph, 'variable', dependency);
     }
     addDiagnostic(graph, 'GLOBAL_VARIABLE_REFERENCE_UNRESOLVED', 'warning', dependency,
       'No global variable with this exact ID was found; the reference remains external.');
