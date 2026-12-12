@@ -152,14 +152,16 @@ describe('legacy formula compatibility adapter', () => {
       dynamicDataFields: [
         { nameSpace: 'age', isNumeric: true },
         { nameSpace: 'displayName', isNumeric: false },
+        { nameSpace: 'emptyName', isNumeric: false },
       ],
     });
     const context = makeContext([q], {
-      records: { value: { jsonValuesDictionary: { age: '34', displayName: 'Sam' } } },
+      records: { value: { jsonValuesDictionary: { age: '34', displayName: 'Sam', emptyName: null } } },
     });
     const result = createLegacyFormulaAnswerStates(context);
     expect(result.answerStates['Qrecordsfid.Data.age']).toBe(34);
     expect(result.answerStates['Qrecordsfid.Data.displayName']).toBe('"Sam"');
+    expect(result.answerStates['Qrecordsfid.Data.emptyName']).toBe('"null"');
   });
 
   it('projects region, demographic and system fields without mutating canonical answers', () => {
