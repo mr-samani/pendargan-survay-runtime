@@ -408,3 +408,67 @@ describe('legacy formula question-type coverage', () => {
     expect(projection.diagnostics).toEqual([]);
   });
 });
+
+
+describe('archived formula token family coverage', () => {
+  it('covers every choice and scalar question type handled by the archived generator', () => {
+    const singleChoiceTypes = [
+      FormQuestionTypesEnum.UniqueSelect,
+      FormQuestionTypesEnum.Dropdown,
+      FormQuestionTypesEnum.Matrix,
+      FormQuestionTypesEnum.Matrix_Radio,
+      FormQuestionTypesEnum.Emoji,
+      FormQuestionTypesEnum.UniqueSelectWithImageOptions,
+    ];
+    for (const [index, type] of singleChoiceTypes.entries()) {
+      const q = question('single-' + index, type, [option('selected', 3, 'Selected')], { grade: 2 });
+      const projection = createLegacyFormulaAnswerStates(makeContext([q], {
+        [q.id]: { selectedOptionIds: ['selected'] },
+      }));
+      const fid = ('single-' + index + '-fid').replace(/-/g, '');
+      expect(projection.answerStates['Q' + fid + '.Aselectedfid']).toBe(true);
+      expect(projection.answerStates['Q' + fid + '.AnswerTitle']).toBe('"Selected"');
+      expect(projection.answerStates['Q' + fid + '.PointWeigth']).toBe(6);
+    }
+
+    const multipleChoiceTypes = [
+      FormQuestionTypesEnum.HasPriority,
+      FormQuestionTypesEnum.MultiSelect,
+      FormQuestionTypesEnum.MultiSelectWithImageOptions,
+      FormQuestionTypesEnum.Matrix_Checkbox,
+    ];
+    for (const [index, type] of multipleChoiceTypes.entries()) {
+      const q = question('multi-' + index, type, [
+        option('first', 2, 'First'), option('second', 4, 'Second'),
+      ], { grade: 3 });
+      const projection = createLegacyFormulaAnswerStates(makeContext([q], {
+        [q.id]: { selectedOptionIds: ['first', 'second'] },
+      }));
+      const fid = ('multi-' + index + '-fid').replace(/-/g, '');
+      expect(projection.answerStates['Q' + fid + '.Afirstfid']).toBe(true);
+      expect(projection.answerStates['Q' + fid + '.AnswerTitle']).toBe('"First, Second"');
+      expect(projection.answerStates['Q' + fid + '.PointWeigth']).toBe(18);
+    }
+
+    const scalarTypes = [
+      FormQuestionTypesEnum.ShortText,
+      FormQuestionTypesEnum.LongText,
+      FormQuestionTypesEnum.Date,
+      FormQuestionTypesEnum.Time,
+      FormQuestionTypesEnum.Email,
+      FormQuestionTypesEnum.Mobile,
+      FormQuestionTypesEnum.NationalCode,
+      FormQuestionTypesEnum.Phone,
+      FormQuestionTypesEnum.PostalCode,
+      FormQuestionTypesEnum.CustomMaskShortText,
+    ];
+    for (const [index, type] of scalarTypes.entries()) {
+      const q = question('scalar-' + index, type);
+      const projection = createLegacyFormulaAnswerStates(makeContext([q], {
+        [q.id]: { value: 'sample' },
+      }));
+      const fid = ('scalar-' + index + '-fid').replace(/-/g, '');
+      expect(projection.answerStates['Q' + fid + '.Text']).toBe('"sample"');
+    }
+  });
+});
