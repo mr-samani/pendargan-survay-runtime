@@ -31,6 +31,20 @@ describe('legacy formula function compatibility', () => {
     expect(randomSource).toHaveBeenCalledTimes(3);
   });
 
+  it('keeps distinct Symbol random keys separate while caching each Symbol', () => {
+    const randomSource = vi.fn()
+      .mockReturnValueOnce(0.2)
+      .mockReturnValueOnce(0.8);
+    const functions = createLegacyFormulaFunctions(randomSource);
+    const firstKey = Symbol('same');
+    const secondKey = Symbol('same');
+
+    expect(functions.random(10, firstKey)).toBe(2);
+    expect(functions.random(100, firstKey)).toBe(2);
+    expect(functions.random(10, secondKey)).toBe(8);
+    expect(randomSource).toHaveBeenCalledTimes(2);
+  });
+
   it('validates random key, numeric maximum and non-negative range', () => {
     const functions = createLegacyFormulaFunctions(() => 0.5);
     expect(() => functions.random(10)).toThrowError(
