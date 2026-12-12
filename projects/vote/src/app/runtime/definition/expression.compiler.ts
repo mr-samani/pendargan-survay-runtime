@@ -151,7 +151,7 @@ function compileExpression(
     targetKey: source.targetKey,
     formQuestionUniqueId: source.formQuestionUniqueId,
     formExpressionType: source.formExpressionType,
-    isActive: source.isActive,
+    isActive: source.isActive && !isGeneratedDynamicAnswerInitialValue,
     isCompiled: result.isCompiled,
     isVolatile: result.isVolatile,
     isValid: result.isValid,
@@ -208,14 +208,28 @@ function compileGlobalVariable(
 ): CompiledGlobalVariable {
   const path = 'formGlobalVariables[' + index + ']';
   const formulaId = surveyId + '::global-variable::' + source.id;
-  const result = compileFormula(
-    source.expression,
-    source.isActive,
-    formulaId,
-    path,
-    engine,
-    diagnostics,
-  );
+  // LogicService.initializeGlobalVariables deliberately omits these
+  // generated placeholders; they are populated through question initial-value
+  // handling and must not become executable global-variable formulas.
+  const isGeneratedDynamicAnswerInitialValue =
+    source.title.includes('system_initialvalue_dynamicanswer_');
+  const result = isGeneratedDynamicAnswerInitialValue
+    ? {
+        formulaId: undefined,
+        evaluationExpressionText: undefined,
+        isCompiled: false,
+        isVolatile: false,
+        isValid: true,
+        dependencies: [] as readonly string[],
+      }
+    : compileFormula(
+        source.expression,
+        source.isActive,
+        formulaId,
+        path,
+        engine,
+        diagnostics,
+      );
 
   return {
     id: source.id,
