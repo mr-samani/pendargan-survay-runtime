@@ -44,7 +44,7 @@ describe('source-aligned legacy formula normalizer', () => {
   });
 
   it('converts a legacy single equals token but preserves escaped quote contents', () => {
-    expect(normalizeVoteStrictEquality(String.raw`value = "a\\"==b"`))
-      .toBe(String.raw`value === "a\\"==b"`);
+    expect(normalizeVoteStrictEquality(String.raw`value = "a\"==b"`))
+      .toBe(String.raw`value === "a\"==b"`);
   });
 });
