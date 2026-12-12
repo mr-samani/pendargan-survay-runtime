@@ -49,9 +49,9 @@ describe('source-aligned legacy formula normalizer', () => {
   });
   it('strips the archived math namespace only outside quoted literals and enforces strict equality', () => {
     expect(normalizeVoteFormulaSource(
-      'Math.random(10, "math.random") == math.max(1, 2) && label === "math.max"',
+      'Math.random(10, "math.random") == math.max(1, 2) && customer.math.value == 1 && label === "math.max"',
     )).toBe(
-      'random(10, "math.random") === max(1, 2) && label === "math.max"',
+      'random(10, "math.random") === max(1, 2) && customer.math.value === 1 && label === "math.max"',
     );
   });
 });
