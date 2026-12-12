@@ -13,6 +13,8 @@ export interface CompiledExpression {
   readonly id: string;
   readonly formulaId?: string;
   readonly expressionText: string;
+  /** Strict-normalized source actually passed to the runtime evaluator. */
+  readonly evaluationExpressionText?: string;
   readonly isDynamicFilterTemplate?: boolean;
   readonly actionType: SurveyExpressionDefinition['actionType'];
   readonly targetType: SurveyExpressionDefinition['targetType'];
@@ -34,6 +36,8 @@ export interface CompiledGlobalVariable {
   readonly formulaId?: string;
   readonly title: string;
   readonly expression: string;
+  /** Strict-normalized source actually passed to the runtime evaluator. */
+  readonly evaluationExpression?: string;
   readonly type: SurveyGlobalVariableDefinition['type'];
   readonly isActive: boolean;
   readonly isCompiled: boolean;
@@ -140,6 +144,7 @@ function compileExpression(
     id: source.id,
     formulaId: result.formulaId,
     expressionText: source.expressionText,
+    evaluationExpressionText: result.evaluationExpressionText,
     isDynamicFilterTemplate,
     actionType: source.actionType,
     targetType: source.targetType,
@@ -168,6 +173,7 @@ function compileDynamicFilterTemplate(
   diagnostics: DefinitionDiagnostic[],
 ): {
   formulaId?: string;
+  evaluationExpressionText?: string;
   isCompiled: boolean;
   isVolatile: boolean;
   isValid: boolean;
@@ -219,6 +225,7 @@ function compileGlobalVariable(
     formulaId: result.formulaId,
     title: source.title,
     expression: source.expression,
+    evaluationExpression: result.evaluationExpressionText,
     type: source.type,
     isActive: source.isActive,
     isCompiled: result.isCompiled,
@@ -262,7 +269,8 @@ function compileFormula(
 
   // Normalize archived equality syntax at the compiler boundary. The runtime
   // never enables loose equality, even when old definitions still contain ==.
-  const formula = engine.registerFormula(formulaId, normalizeVoteStrictEquality(expression));
+  const evaluationExpressionText = normalizeVoteStrictEquality(expression);
+  const formula = engine.registerFormula(formulaId, evaluationExpressionText);
   if (!formula.isValid) {
     diagnostics.push({
       code: 'EXPRESSION_PARSE_FAILED',
@@ -274,6 +282,7 @@ function compileFormula(
 
   return {
     formulaId,
+    evaluationExpressionText,
     isCompiled: formula.isValid,
     isVolatile: formula.isVolatile === true,
     isValid: formula.isValid,
