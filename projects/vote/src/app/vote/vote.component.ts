@@ -777,6 +777,7 @@ export class VoteComponent implements OnInit, OnDestroy {
     const definition = this.runtimeDefinition;
     const session = this.runtimeBridge.session;
     if (!definition || !session) return true;
+    if (this.vote.pollData?.hasRegion === true && !this.vote.lastRegionChildId) return true;
     const target = definition.questions.find((item) =>
       item.uniqueIdPerForm === question.uniqueIdPerForm || item.sourceId === question.uniqueId ||
       item.id === question.uniqueIdPerForm || item.id === question.uniqueId,
