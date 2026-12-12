@@ -71,6 +71,7 @@ interface MutableGraph {
 export function buildSurveyDependencyGraph(
   definitionInput: SurveyDefinitionCompilation,
   expressionInput: SurveyExpressionCompilation,
+  externalGlobalVariableTitles: readonly string[] = [],
 ): SurveyDependencyGraph {
   const definition = definitionInput.definition;
   const diagnostics: DefinitionDiagnostic[] = [...expressionInput.diagnostics];
@@ -117,6 +118,7 @@ export function buildSurveyDependencyGraph(
   const questionByFid = new Map<string, SurveyQuestionDefinition>();
   const optionByFid = new Map<string, OptionReference>();
   const globalVariableByReference = new Map<string, CompiledGlobalVariable[]>();
+  const externalGlobalVariableTitleSet = new Set(externalGlobalVariableTitles.map((title) => title.toLowerCase()));
 
   for (const question of definition.questions) {
     const fid = toFormulaId(question.uniqueIdPerForm);
@@ -216,6 +218,7 @@ export function buildSurveyDependencyGraph(
           optionByFid,
           globalVariableByReference,
           graph,
+          externalGlobalVariableTitleSet,
         );
         if (sourceNode) addEdge(graph, sourceNode, formulaId, 'reads');
       }
@@ -298,11 +301,17 @@ function resolveDependency(
   optionByFid: ReadonlyMap<string, OptionReference>,
   globalVariableByReference: ReadonlyMap<string, CompiledGlobalVariable[]>,
   graph: MutableGraph,
+  externalGlobalVariableTitles: ReadonlySet<string> = new Set<string>(),
 ): string | undefined {
   if (dependency.startsWith('fn:')) return undefined;
 
   if (dependency.startsWith('[%') && dependency.endsWith('%]')) {
     const name = dependency.slice(2, -2);
+    if (externalGlobalVariableTitles.has(name.toLowerCase())) {
+      const scopeId = 'scope:query-variable:' + name.toLowerCase();
+      addNode(graph, { id: scopeId, kind: 'scope-input', path: dependency });
+      return scopeId;
+    }
     const matches = globalVariableByReference.get(name) ?? globalVariableByReference.get(name.toLowerCase()) ?? [];
     if (matches.length === 1) return globalVariableNodeId(matches[0].id);
     if (matches.length > 1) {
