@@ -387,3 +387,24 @@ describe('legacy global-variable token replacement', () => {
     expect(result).toContain('+ right');
   });
 });
+
+
+describe('legacy formula question-type coverage', () => {
+  it('does not invent answer tokens for question types absent from the archived generator switch', () => {
+    const types = [
+      FormQuestionTypesEnum.FileUpload,
+      FormQuestionTypesEnum.HtmlFrame,
+      FormQuestionTypesEnum.Matrix_Dynamic,
+      FormQuestionTypesEnum.OpenPopUpSection,
+      FormQuestionTypesEnum.Location,
+      FormQuestionTypesEnum.VoiceRecord,
+      FormQuestionTypesEnum.Payment,
+      FormQuestionTypesEnum.Group,
+    ];
+    const questions = types.map((type, index) => question('unsupported-' + index, type));
+    const projection = createLegacyFormulaAnswerStates(makeContext(questions));
+
+    expect(Object.keys(projection.answerStates)).toEqual(['Region.UniqueId']);
+    expect(projection.diagnostics).toEqual([]);
+  });
+});
