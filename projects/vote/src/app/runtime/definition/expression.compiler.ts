@@ -244,6 +244,7 @@ function compileFormula(
   diagnostics: DefinitionDiagnostic[],
 ): {
   formulaId?: string;
+  evaluationExpressionText?: string;
   isCompiled: boolean;
   isVolatile: boolean;
   isValid: boolean;
