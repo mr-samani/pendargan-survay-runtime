@@ -224,6 +224,40 @@ describe('buildSurveyDependencyGraph', () => {
     expect(graph.nodes.map((node) => node.id)).toContain('scope:query-variable:campaign');
   });
 
+  it('prefers an active configured variable over a same-title query-string fallback', () => {
+    const { graph } = compileGraph(
+      new GetAllFormDetailForViewOutputDto({
+        formGuid: 'configured-variable-precedence',
+        formGlobalVariables: [
+          new GetFormGlobalVariableDto({
+            uniqueIdPerForm: 'campaign',
+            title: 'Campaign',
+            expression: 'configured-campaign',
+            isActive: true,
+          }),
+        ],
+        formExpressions: [
+          new GetFormExpressionDto({
+            uniqueId: 'campaign-expression',
+            expressionText: '[%Campaign%] === "spring"',
+            isActive: true,
+          }),
+        ],
+      }),
+      { '[%Campaign%] === "spring"': ['[%Campaign%]'] },
+      ['Campaign'],
+    );
+
+    expect(graph.isValid).toBe(true);
+    expect(graph.nodes.map((node) => node.id)).toContain('global-variable:campaign');
+    expect(graph.nodes.map((node) => node.id)).not.toContain('scope:query-variable:campaign');
+    expect(graph.edges).toContainEqual({
+      from: 'global-variable:campaign',
+      to: 'formula:configured-variable-precedence::expression::campaign-expression',
+      kind: 'reads',
+    });
+  });
+
   it('handles long dependency chains with iterative traversal', () => {
     const count = 1200;
     const variables = Array.from({ length: count }, (_, index) =>
