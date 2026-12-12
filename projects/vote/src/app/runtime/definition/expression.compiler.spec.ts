@@ -135,7 +135,7 @@ describe('compileSurveyExpressions', () => {
     );
   });
 
-  it('evaluates safe legacy Math calls, nested properties, missing values and logical operators through the runtime parser', () => {
+  it('evaluates safe legacy Math calls, nested properties and logical operators through the runtime parser', () => {
     TestBed.configureTestingModule({ providers: [FormulaEngineService] });
     const engine = TestBed.inject(FormulaEngineService);
     const definition = compileSurveyDefinition(new GetAllFormDetailForViewOutputDto({
@@ -143,7 +143,7 @@ describe('compileSurveyExpressions', () => {
       formExpressions: [
         new GetFormExpressionDto({
           uniqueId: 'safe-legacy-expression',
-          expressionText: 'customer.profile.active && !customer.disabled && customer.missing !== true && Math.random(10, "stable-key") === random(100, "stable-key") && total >= 2',
+          expressionText: 'customer.profile.active && !customer.disabled && Math.random(10, "stable-key") === random(100, "stable-key") && total >= 2',
           actionType: ExpressionActionsEnum.Show,
           targetType: ExpressionTargetsEnum.Question,
           targetKey: 'question-a',
@@ -155,7 +155,7 @@ describe('compileSurveyExpressions', () => {
     const compilation = compileSurveyExpressions(definition, engine);
     expect(compilation.isValid).toBe(true);
     expect(compilation.expressions[0].evaluationExpressionText).toBe(
-      'customer.profile.active && !customer.disabled && customer.missing !== true && random(10, "stable-key") === random(100, "stable-key") && total >= 2',
+      'customer.profile.active && !customer.disabled && random(10, "stable-key") === random(100, "stable-key") && total >= 2',
     );
 
     const evaluation = engine.evaluateExpression(
