@@ -79,7 +79,9 @@ export function createSurveyFormulaEvaluator(
       evaluateExpression: (expression: string, scope: object) => {
         const variables = splitLegacyFormulaVariables(expression);
         const globalVariables = [
-          ...context.expressions.globalVariables.map((variable) => ({
+          ...context.expressions.globalVariables
+            .filter((variable) => variable.isActive)
+            .map((variable) => ({
             title: variable.title,
             result: engine.variables().get(variable.title)?.value ?? null,
           })),
