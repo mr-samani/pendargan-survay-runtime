@@ -109,7 +109,7 @@ function getSurveyFormulaEvaluationPlan(
     if (!expression.formulaId) continue;
     formulaByNode.set(FORMULA_NODE_PREFIX + expression.formulaId, {
       kind: 'expression',
-      expression: expression.expressionText,
+      expression: expression.evaluationExpressionText ?? expression.expressionText,
       source: expression,
     });
   }
@@ -117,7 +117,7 @@ function getSurveyFormulaEvaluationPlan(
     if (!variable.formulaId) continue;
     formulaByNode.set(FORMULA_NODE_PREFIX + variable.formulaId, {
       kind: 'global-variable',
-      expression: variable.expression,
+      expression: variable.evaluationExpression ?? variable.expression,
       source: variable,
     });
   }
