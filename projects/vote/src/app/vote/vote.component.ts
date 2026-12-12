@@ -17,6 +17,7 @@ import { FormVotingService, VotingService } from '@service-proxies/services';
 import { CommonModule, NgComponentOutlet } from '@angular/common';
 import { VoteService } from '../questions/services/vote.service';
 import { QuestionTitleComponent } from '../questions/_question-title/question-title.component';
+import { RegionSelectorComponent } from './region-selector/region-selector.component';
 import { finalize, firstValueFrom } from 'rxjs';
 import { MSG } from 'ngx-kit/message';
 import { QuestionRuntimeEventBus } from '../questions/shared/question-runtime-event-bus';
@@ -77,7 +78,7 @@ import type { QuestionModel } from '../questions/models/question';
   selector: 'app-vote',
   templateUrl: './vote.component.html',
   styleUrls: ['./vote.component.scss'],
-  imports: [NgComponentOutlet, CommonModule, QuestionTitleComponent],
+  imports: [NgComponentOutlet, CommonModule, QuestionTitleComponent, RegionSelectorComponent],
   providers: [QuestionRuntimeEventBus, DynamicDataHttpLoader, DynamicDataRefreshCoordinator],
 })
 export class VoteComponent implements OnInit, OnDestroy {
@@ -490,6 +491,16 @@ export class VoteComponent implements OnInit, OnDestroy {
     return this.vote.allowSaveTempVoter === true;
   }
 
+  /** Re-evaluates Region.UniqueId-dependent formulas after a leaf region is chosen. */
+  onRegionSelected(regionId: string | null): void {
+    this.vote.lastRegionChildId = regionId ?? undefined;
+    if (!this.isRuntimeReady) return;
+    const refreshed = this.runtimeBridge.refresh();
+    if (!refreshed.applied) {
+      console.warn('[Survey runtime] Region change could not be applied:', refreshed.diagnostics);
+    }
+  }
+
   /** Final submission uses the same canonical payload/API path as payment partial saves. */
   async submitFinal(): Promise<void> {
     await this.runHostSubmission(false);
@@ -505,6 +516,12 @@ export class VoteComponent implements OnInit, OnDestroy {
     if (!this.isRuntimeReady || !this.vote.formGuid || (temporarySave && !this.canSaveTemporary)) {
       this.submissionPhase.set('failed');
       this.submissionMessage.set('The survey runtime is not ready for submission.');
+      return;
+    }
+
+    if (!temporarySave && this.vote.pollData?.hasRegion === true && !this.vote.lastRegionChildId) {
+      this.submissionPhase.set('failed');
+      this.submissionMessage.set('Please select a region before submitting.');
       return;
     }
 
