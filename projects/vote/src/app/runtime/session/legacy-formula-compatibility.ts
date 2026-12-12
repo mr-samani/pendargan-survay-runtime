@@ -452,6 +452,7 @@ function scalarText(value: AnswerValue): string {
   return JSON.stringify(value);
 }
 function projectFieldValue(field: LegacyFormulaFieldValue): unknown {
-  return field.isNumeric ? numericValue(field.value) : quote(field.value === null || field.value === undefined
-    ? '' : String(field.value));
+  // The archived demographic/system projection concatenated values directly
+  // between quotes; preserve its null/undefined string representation.
+  return field.isNumeric ? numericValue(field.value) : quote(String(field.value));
 }
