@@ -260,7 +260,7 @@ describe('evaluateSurveyFully', () => {
       success: true,
       value: expression === '1 + 1'
         ? 2
-        : expression.replace(/\\s+/g, ' ').trim() === '"hello" === "hello" && 2 > 1',
+        : expression.replace(/\s+/g, ' ').trim() === '"hello" === "hello" && 2 > 1',
       executionTime: 0.1,
     }));
     const setVariable = vi.fn((name: string, value: FormulaValue) => {
@@ -290,7 +290,7 @@ describe('evaluateSurveyFully', () => {
 
     expect(result.isValid).toBe(true);
     expect(evaluateExpression).toHaveBeenNthCalledWith(1, '1 + 1', {});
-    expect(evaluateExpression.mock.calls[1][0].replace(/\\s+/g, ' ').trim())
+    expect(evaluateExpression.mock.calls[1][0].replace(/\s+/g, ' ').trim())
       .toBe('"hello" === "hello" && 2 > 1');
     expect(evaluateExpression.mock.calls[1][1]).toEqual({});
     expect(result.globalVariableValues).toEqual([{ id: 'amount-variable', value: 2 }]);
