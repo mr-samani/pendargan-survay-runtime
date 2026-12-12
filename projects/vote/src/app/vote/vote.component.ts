@@ -231,6 +231,7 @@ export class VoteComponent implements OnInit, OnDestroy {
       this.vote.engine,
       createSurveyFormulaScopeFactory,
       () => ({
+        lastRegionChildId: this.vote.lastRegionChildId,
         demographyFields: toLegacyFormulaFields(
           resp.demographyData?.dynamicDataFieldTypeDtos,
           resp.demographyData?.dynamicJsonData,
