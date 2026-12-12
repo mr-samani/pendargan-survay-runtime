@@ -325,6 +325,13 @@ function resolveDependency(
 
     const entityId = match[1];
     const field = match[2];
+    // These are archived host-provided namespaces, not question entities.
+    // Their values are projected by the formula evaluator environment adapter.
+    if (entityId === 'Demography' || entityId === 'System' || entityId === 'Region') {
+      const scopeId = 'scope:' + entityId + '.' + field;
+      addNode(graph, { id: scopeId, kind: 'scope-input', path: entityId + '.' + field });
+      return scopeId;
+    }
     const fid = entityId.startsWith('Q') ? entityId.slice(1) : entityId;
     const question = questionByFid.get(fid);
     if (!question) {
