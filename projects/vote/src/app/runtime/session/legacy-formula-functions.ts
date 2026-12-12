@@ -130,13 +130,3 @@ export function createLegacyFormulaFunctions(
 
   return Object.freeze({ random, endsWith, startsWith, contains, avgWeakData });
 }
-
-/** Operator translation used by the archived mathjs evaluation path. */
-export function normalizeLegacyMathJsExpression(expression: string): string {
-  return expression
-    .replace(/math\./gi, '')
-    .replace(/(?<!\!)\!(?!\=)/g, ' not ')
-    .replace(/&&/g, ' and ')
-    .replace(/\|\|/g, ' or ');
-}
-
