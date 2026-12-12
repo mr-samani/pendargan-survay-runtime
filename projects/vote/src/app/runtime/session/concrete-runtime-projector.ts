@@ -66,17 +66,25 @@ export function createSurveyFormulaEvaluator(
     // Legacy formulas reference flat answer tokens such as @Q123.Text and
     // [%Amount%]. Project those tokens from the same immutable answer instance
     // before evaluation; modern namespaced scope expressions pass through intact.
+    const legacyEnvironment = createLegacyEnvironment?.(context) ?? {};
     const legacyAnswerStates = createLegacyFormulaAnswerStates(context, {
-      ...createLegacyEnvironment?.(context),
+      ...legacyEnvironment,
       visibility: context.legacyFormulaVisibility,
     }).answerStates;
+    const externalGlobalVariables = legacyEnvironment.globalVariables ?? [];
+    const availableExternalVariableTokens = new Set(
+      externalGlobalVariables.map((variable) => '[%' + variable.title + '%]'),
+    );
     const compatibilityEngine = {
       evaluateExpression: (expression: string, scope: object) => {
         const variables = splitLegacyFormulaVariables(expression);
-        const globalVariables = context.expressions.globalVariables.map((variable) => ({
-          title: variable.title,
-          result: engine.variables().get(variable.title)?.value ?? null,
-        }));
+        const globalVariables = [
+          ...context.expressions.globalVariables.map((variable) => ({
+            title: variable.title,
+            result: engine.variables().get(variable.title)?.value ?? null,
+          })),
+          ...externalGlobalVariables,
+        ];
         const resolved = replaceLegacyFormulaPipeline(
           expression, variables, legacyAnswerStates, globalVariables,
         );
@@ -89,6 +97,7 @@ export function createSurveyFormulaEvaluator(
 
     return evaluateSurveyFully(
       context.graph, context.expressions, compatibilityEngine, createScope(context), executionNodeIds,
+      availableExternalVariableTokens,
     );
   };
 }
