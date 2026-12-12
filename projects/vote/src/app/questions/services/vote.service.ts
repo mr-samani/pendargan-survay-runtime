@@ -93,6 +93,7 @@ export class VoteService {
     this.tenantId = resp.poll?.tenantId;
     this.allowSaveTempVoter = resp.poll?.allowSaveTempVoter === true;
     this.pollData = resp.poll;
+    this.lastRegionChildId = undefined;
     this.runtimeEffectsByInstance.set(Object.freeze({}));
     this.paymentQuestionLocks.clear();
     this.activeRuntimeAnswerInstanceId.set('root');
