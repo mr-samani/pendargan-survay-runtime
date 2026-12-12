@@ -34,7 +34,7 @@ import {
   createSurveyFormulaEvaluator,
 } from '../runtime/session/concrete-runtime-projector';
 import { createSurveyFormulaScopeFactory } from '../runtime/session/formula-scope';
-import type { LegacyFormulaEnvironment, LegacyFormulaFieldValue } from '../runtime/session/legacy-formula-compatibility';
+import type { LegacyFormulaFieldValue } from '../runtime/session/legacy-formula-compatibility';
 import { RendererRuntimeSessionBridge } from '../runtime/session/renderer-runtime-session-bridge';
 import { restoreSurveyFromBackend } from '../runtime/submission/survey-answer-restorer';
 import {
