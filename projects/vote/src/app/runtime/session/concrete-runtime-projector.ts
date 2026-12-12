@@ -4,7 +4,7 @@ import type { SurveyDefinition, DefinitionDiagnostic } from '../definition/defin
 import type { SurveyExpressionCompilation } from '../definition/expression.compiler';
 import { evaluateSurveyFully, type SurveyFullEvaluationResult } from '../definition/full-evaluator';
 import { applySurveyActionTransaction, type ActionConflictPolicy } from '../actions/action-transaction';
-import { resolveSurveyVisibility } from '../visibility/visibility-engine';
+import { resolveSurveyVisibility, type SurveyVisibilityResult } from '../visibility/visibility-engine';
 import { validateSurveyAnswers, type SurveyValidationOptions } from '../validation/validation-engine';
 import { buildSurveyFlow, type SurveyFlowMode } from '../flow/flow-engine';
 import type { SurveyLoopRuntimeSnapshot } from '../flow/loop-runtime';
