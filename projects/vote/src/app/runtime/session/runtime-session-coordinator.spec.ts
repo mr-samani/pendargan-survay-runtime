@@ -77,6 +77,26 @@ describe('SurveyRuntimeSessionCoordinator', () => {
     expect(accepted).toHaveLength(2);
   });
 
+  it('refreshes derived state for host environment changes without changing answers', () => {
+    const project = vi.fn(createProjector(true).project);
+    const projector: SurveyRuntimeSessionProjector = { project };
+    const accepted = vi.fn();
+    const coordinator = new SurveyRuntimeSessionCoordinator(accepted);
+    const answers = createInitialAnswerState(definition);
+    const loops = createSurveyLoopRuntime(definition);
+    coordinator.start(definition, answers, loops, projector);
+    const before = coordinator.session!;
+
+    const refreshed = coordinator.refresh();
+
+    expect(refreshed.applied).toBe(true);
+    expect(refreshed.session.revision).toBe(before.revision + 1);
+    expect(refreshed.session.answers).toBe(before.answers);
+    expect(refreshed.session.loops).toBe(before.loops);
+    expect(project).toHaveBeenCalledTimes(2);
+    expect(accepted).toHaveBeenCalledTimes(2);
+  });
+
   it('does not notify the UI bridge when navigation is rejected by validation', () => {
     const onAccepted = vi.fn();
     const coordinator = new SurveyRuntimeSessionCoordinator(onAccepted);
