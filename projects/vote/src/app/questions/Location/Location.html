@@ -1,0 +1,33 @@
+<section class="location-question">
+  <div class="location-fields">
+    <label>
+      <span>Latitude</span>
+      <input type="number" min="-90" max="90" step="any"
+        [value]="coordinateValue('latitude')" [disabled]="disabled()"
+        (input)="updateLatitude($any($event.target).value)" />
+    </label>
+    <label>
+      <span>Longitude</span>
+      <input type="number" min="-180" max="180" step="any"
+        [value]="coordinateValue('longitude')" [disabled]="disabled()"
+        (input)="updateLongitude($any($event.target).value)" />
+    </label>
+    <label class="location-zoom">
+      <span>Zoom</span>
+      <input type="number" min="0" max="24" step="1"
+        [value]="coordinateValue('zoom') || '18'" [disabled]="disabled()"
+        (input)="updateZoom($any($event.target).value)" />
+    </label>
+  </div>
+  <button type="button" class="location-current" (click)="useCurrentLocation()"
+    [disabled]="disabled() || locating()">
+    @if (locating()) { Getting location… } @else { <span aria-hidden="true">⌖</span> Use my current location }
+  </button>
+  @if (error()) { <p class="location-error" role="alert">{{ error() }}</p> }
+  @if (displayCoordinates()) {
+    <p class="location-summary" aria-live="polite">
+      {{ displayCoordinates()!.latitude | number:'1.0-6' }},
+      {{ displayCoordinates()!.longitude | number:'1.0-6' }}
+    </p>
+  }
+</section>

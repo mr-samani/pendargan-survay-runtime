@@ -1,0 +1,59 @@
+<section class="survey-chart" [attr.aria-label]="question().effectiveTitle()">
+  @if (loading() && rows().length === 0) {
+    <p class="chart-status" role="status">Loading chart data…</p>
+  }
+  @if (error()) {
+    <p class="chart-error" role="alert">{{ error() }}</p>
+  }
+  @if (!loading() && !error() && rows().length === 0) {
+    <p class="chart-status" role="status">No chart data is available for the current filter.</p>
+  }
+  @if (rows().length > 0) {
+    <div class="chart-legend" aria-label="Chart series">
+      @for (item of series(); track item.nameSpace) {
+        <span class="chart-legend-item">
+          <i [attr.data-chart-type]="item.chartType"></i>{{ item.title }}
+        </span>
+      }
+    </div>
+    <div class="chart-plot" role="group" [attr.aria-label]="question().effectiveTitle() + ' data visualization'">
+      @for (row of rows(); track $index) {
+        <div class="chart-row">
+          <strong class="chart-category">{{ row.category }}</strong>
+          <div class="chart-series-values">
+            @for (value of row.values; track value.seriesTitle) {
+              <div class="chart-value">
+                <span class="chart-series-name">{{ value.seriesTitle }}</span>
+                <div class="chart-track">
+                  <span class="chart-bar" [attr.data-chart-type]="value.chartType"
+                    [class.is-negative]="value.value < 0"
+                    [style.width.%]="barWidth(value.value)"></span>
+                </div>
+                <strong class="chart-number">{{ value.value | number:'1.0-2' }}</strong>
+              </div>
+            }
+          </div>
+        </div>
+      }
+    </div>
+    <div class="chart-table-wrap">
+      <table class="chart-table">
+        <caption>Chart data</caption>
+        <thead>
+          <tr><th scope="col">Category</th>
+            @for (item of series(); track item.nameSpace) { <th scope="col">{{ item.title }}</th> }
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track $index) {
+            <tr><th scope="row">{{ row.category }}</th>
+              @for (item of series(); track item.nameSpace) {
+                <td>{{ row.values.find(value => value.seriesTitle === item.title)?.value ?? '—' }}</td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

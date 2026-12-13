@@ -1,0 +1,20 @@
+<main class="submit-result">
+  <div class="submit-result__mark" aria-hidden="true">✓</div>
+  <h1>Response submitted</h1>
+  <p class="submit-result__message">{{ message }}</p>
+  @if (trackingCode) {
+    <section class="submit-result__tracking">
+      <span>Tracking code</span>
+      <button type="button" (click)="copyTrackingCode()" [attr.aria-label]="'Copy tracking code ' + trackingCode">
+        <strong>{{ trackingCode }}</strong>
+        <span>Copy</span>
+      </button>
+    </section>
+  }
+  <div class="submit-result__actions">
+    @if (returnUrl) {
+      <button type="button" class="submit-result__secondary" (click)="newResponse()">New response</button>
+    }
+    <button type="button" class="submit-result__primary" (click)="close()">Continue</button>
+  </div>
+</main>

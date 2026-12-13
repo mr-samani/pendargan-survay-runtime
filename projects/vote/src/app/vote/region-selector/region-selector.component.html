@@ -1,0 +1,31 @@
+<section class="region-selector" aria-labelledby="region-selector-title">
+  <h2 id="region-selector-title">Select your region</h2>
+  @for (level of levels(); track $index; let index = $index) {
+    <label class="region-selector__field">
+      <span>Region level {{ index + 1 }}</span>
+      <select
+        [value]="level.selectedId"
+        [disabled]="loading() || level.regions.length === 0"
+        (change)="selectRegion(index, $any($event.target).value)"
+        required
+      >
+        <option value="">Select a region</option>
+        @for (region of level.regions; track region.uniqueId) {
+          <option [value]="region.uniqueId">{{ region.title }}</option>
+        }
+      </select>
+    </label>
+  }
+  @if (loading()) {
+    <p class="region-selector__status" role="status">Loading regions…</p>
+  }
+  @if (capacityWarning()) {
+    <p class="region-selector__error" role="alert">The selected region has reached its capacity. Choose another region.</p>
+  }
+  @if (error()) {
+    <div class="region-selector__error" role="alert">
+      <span>{{ error() }}</span>
+      <button type="button" (click)="retry()">Retry</button>
+    </div>
+  }
+</section>

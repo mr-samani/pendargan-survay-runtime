@@ -1,2 +1,6 @@
-  <p>HtmlFrame works!</p>
-
+<section class="html-question-container">
+  @if (vote.showQuestionNumberInPollingPage && question().manualCode) {
+    <strong class="num">{{ question().manualCode }}</strong>
+  }
+  <span [innerHTML]="question().effectiveTitle() | safeHtml"></span>
+</section>

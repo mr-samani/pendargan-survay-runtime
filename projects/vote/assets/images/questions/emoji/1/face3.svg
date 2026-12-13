@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px"
+	 viewBox="0 0 56 56" style="enable-background:new 0 0 56 56;" xml:space="preserve">
+
+<g>
+	<circle fill="#545E6B" cx="28" cy="28.6" r="23.7"/>
+	<path fill="#FACB04" d="M28,0C12.5,0,0,12.5,0,28s12.5,28,28,28s28-12.5,28-28S43.5,0,28,0z M14,23.5c0-1.9,1.6-3.5,3.5-3.5
+		s3.5,1.6,3.5,3.5S19.4,27,17.5,27S14,25.4,14,23.5z M38,39H18v-3h20V39z M37.5,27c-1.9,0-3.5-1.6-3.5-3.5s1.6-3.5,3.5-3.5
+		s3.5,1.6,3.5,3.5S39.4,27,37.5,27z"/>
+</g>
+</svg>
