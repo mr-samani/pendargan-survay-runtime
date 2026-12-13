@@ -54,13 +54,13 @@ export interface SurveyExpressionCompilation {
   readonly isValid: boolean;
 }
 
-type FormulaRegistrar = Pick<FormulaEngineService, 'registerFormula'> &
+export type FormulaRegistrar = Pick<FormulaEngineService, 'registerFormula'> &
   Partial<Pick<FormulaEngineService, 'registerFunction'>>;
 
 const legacyFunctionEngines = new WeakSet<object>();
 
 /** Register archived custom functions before the parser compiles expressions. */
-function registerLegacyFormulaFunctions(engine: FormulaRegistrar): void {
+export function registerLegacyFormulaFunctions(engine: FormulaRegistrar): void {
   if (!engine.registerFunction || legacyFunctionEngines.has(engine)) return;
 
   const functions = createLegacyFormulaFunctions();

@@ -143,8 +143,8 @@ export function normalizeVoteStrictEquality(source: string): string {
 
 
 /**
- * Normalizes the safe subset of archived MathJS-style function names accepted by
- * Vote's parser. Only the namespace prefix is removed; quoted text is data.
+ * Normalizes the legacy Math namespace prefix accepted in saved formula text.
+ * Only the namespace prefix is removed; quoted text is data.
  */
 export function normalizeVoteFormulaSource(source: string): string {
   let result = '';

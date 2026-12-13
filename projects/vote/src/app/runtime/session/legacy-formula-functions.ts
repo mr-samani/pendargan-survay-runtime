@@ -54,6 +54,9 @@ export function createLegacyFormulaFunctions(
     }
   }
 
+  const toPropertyKey = (key: unknown): string | symbol =>
+    Reflect.ownKeys({ [key as PropertyKey]: true })[0] as string | symbol;
+
   const random = (max: unknown, key?: unknown): number => {
     if (key === undefined) {
       throw new LegacyFormulaFunctionError(
@@ -63,8 +66,8 @@ export function createLegacyFormulaFunctions(
         'NoKeyDefined',
       );
     }
-    // The legacy implementation used global isNaN and unary plus, so numeric
-    // strings, booleans and null follow JavaScript coercion rules.
+    // Keep the archived coercion sequence: isNaN(max), max < 0, then +max
+    // only when generating a value for a key that has not been cached yet.
     if (isNaN(max as number)) {
       throw new LegacyFormulaFunctionError(
         'RANDOM_MAX_NOT_NUMERIC',
@@ -73,8 +76,7 @@ export function createLegacyFormulaFunctions(
         'NoneNumericParameter',
       );
     }
-    const maximum = +(max as number);
-    if (maximum < 0) {
+    if ((max as number) < 0) {
       throw new LegacyFormulaFunctionError(
         'RANDOM_MAX_NEGATIVE',
         'random',
@@ -82,10 +84,11 @@ export function createLegacyFormulaFunctions(
         'NegativeParameter',
       );
     }
-    // Object-property keys in the archived implementation preserve Symbols;
-    // stringify every other key to retain JavaScript property-key coercion.
-    const cacheKey = typeof key === 'symbol' ? key : String(key);
+    // Match JavaScript ToPropertyKey: objects may coerce to a Symbol through
+    // Symbol.toPrimitive, while ordinary keys become strings.
+    const cacheKey = toPropertyKey(key);
     if (!randomValues.has(cacheKey)) {
+      const maximum = +(max as number);
       randomValues.set(cacheKey, Math.round(0 + randomSource() * maximum));
     }
     return randomValues.get(cacheKey)!;
@@ -127,13 +130,3 @@ export function createLegacyFormulaFunctions(
 
   return Object.freeze({ random, endsWith, startsWith, contains, avgWeakData });
 }
-
-/** Operator translation used by the archived mathjs evaluation path. */
-export function normalizeLegacyMathJsExpression(expression: string): string {
-  return expression
-    .replace(/math\./gi, '')
-    .replace(/(?<!\!)\!(?!\=)/g, ' not ')
-    .replace(/&&/g, ' and ')
-    .replace(/\|\|/g, ' or ');
-}
-

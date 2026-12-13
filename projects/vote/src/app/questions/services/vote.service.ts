@@ -24,6 +24,7 @@ import { resolveLegacyGlobalVariableText } from '../../runtime/session/legacy-gl
 import { resolveEndedQuestionIds } from '../../runtime/submission/end-form-projection';
 import { projectCanonicalAnswerToLegacy } from '../../runtime/session/legacy-answer-state-projection';
 import { loadQuestionRenderers } from '../definitions';
+import { registerLegacyFormulaFunctions } from '../../runtime/definition/expression.compiler';
 import { Notify } from 'ngx-kit/notify';
 import { MSG } from 'ngx-kit/message';
 import type { LegacyGlobalVariableEffectBatch } from '../../runtime/session/legacy-global-variable-dispatcher';
@@ -463,6 +464,9 @@ export class VoteService {
   }
 
   private initializeExpressions(expressions: ExpressionModel[]) {
+    // Legacy formulas are registered during the initial question setup, before the canonical compiler runs.
+    // Ensure custom functions exist before any formula is parsed by this early path.
+    registerLegacyFormulaFunctions(this.engine);
     for (let f of expressions) {
       if (!f.expressionText) continue;
       this.engine.registerFormula(f.uniqueId!, f.expressionText);
