@@ -58,6 +58,45 @@ describe('legacy formula function compatibility', () => {
     expect(randomSource).toHaveBeenCalledTimes(2);
   });
 
+
+  it('preserves the archived random maximum coercion order', () => {
+    const randomSource = vi.fn().mockReturnValue(0.5);
+    const functions = createLegacyFormulaFunctions(randomSource);
+    const coercions: number[] = [];
+    const maximum = {
+      valueOf: () => {
+        coercions.push(coercions.length + 1);
+        return coercions.length === 3 ? 20 : 10;
+      },
+    };
+
+    expect(functions.random(maximum, 'coercion-key')).toBe(10);
+    expect(coercions).toEqual([1, 2, 3]);
+
+    coercions.length = 0;
+    expect(functions.random(maximum, 'coercion-key')).toBe(10);
+    // The archived implementation validates on every call, but only applies
+    // unary-plus conversion when a cache miss requires generating a value.
+    expect(coercions).toEqual([1, 2]);
+    expect(randomSource).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks negativity using the original value before converting it for generation', () => {
+    const coercions: number[] = [];
+    const maximum = {
+      valueOf: () => {
+        coercions.push(coercions.length + 1);
+        return coercions.length === 1 ? 10 : -1;
+      },
+    };
+    const functions = createLegacyFormulaFunctions(() => 0.5);
+
+    expect(() => functions.random(maximum, 'negative-after-coercion')).toThrowError(
+      expect.objectContaining({ code: 'RANDOM_MAX_NEGATIVE', name: 'NegativeParameter' }),
+    );
+    expect(coercions).toEqual([1, 2]);
+  });
+
   it('validates random key, numeric maximum and non-negative range', () => {
     const functions = createLegacyFormulaFunctions(() => 0.5);
     expect(() => functions.random(10)).toThrowError(
