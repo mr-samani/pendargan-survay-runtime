@@ -29,7 +29,7 @@ describe('legacy formula functions through the production evaluator', () => {
             'contains("pendargan", "dar")',
             'avgWeakData(1, 2, 1, 6, 2) === 4.67',
             'avgWeakData(0, 5, -2, 9, 1) === 1',
-            'avgWeakData(1, \\"2\\", \\"3\\") === 2',
+            'avgWeakData(1, "2", "3") === 2',
             'random(10, "stable-key") === random(100, "stable-key")',
           ].join(' && '),
           isActive: true,
