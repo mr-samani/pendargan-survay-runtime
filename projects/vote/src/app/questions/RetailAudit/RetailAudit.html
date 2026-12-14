@@ -69,7 +69,25 @@
             {{ row.node.title }}
             @if (row.node.isRequired) { <span aria-hidden="true">*</span> }
           </label>
-          @if (isMatrix(row.node)) {
+          @if (isFileUpload(row.node)) {
+            <div class="retail-file-upload">
+              <input type="file" [id]="'retail-child-' + row.node.questionId" [disabled]="disabled() || !fileUploadScopeAvailable()"
+                (change)="selectFile(row.node.questionId, $any($event.target).files?.[0] ?? null); $any($event.target).value = ''" />
+              @for (file of fileAnswerFiles(row.node); track fileUniqueId(file)) {
+                <div class="retail-file-item"><span>{{ file['name'] || file['fileUniqueId'] }}</span>
+                  @if (fileUniqueId(file)) { <button type="button" [disabled]="disabled()" (click)="removeExistingFile(row.node.questionId, fileUniqueId(file))">{{ 'Remove' | translate }}</button> }
+                </div>
+              }
+              @for (upload of fileStates(row.node); track upload.uploadId) {
+                <div class="retail-file-item" [attr.data-status]="upload.status">
+                  <span>{{ upload.fileName }}</span><progress max="100" [value]="upload.progress"></progress><small>{{ upload.status }} · {{ upload.progress | number:'1.0-0' }}%</small>
+                  @if (upload.status === 'failed') { <button type="button" [disabled]="disabled()" (click)="retryFileUpload(upload.uploadId)">{{ 'Retry' | translate }}</button> }
+                  @if (upload.status === 'uploading' || upload.status === 'retrying') { <button type="button" [disabled]="disabled()" (click)="cancelFileUpload(upload.uploadId)">{{ 'Cancel' | translate }}</button> }
+                  @if (upload.status === 'succeeded' || upload.status === 'failed' || upload.status === 'cancelled') { <button type="button" [disabled]="disabled()" (click)="removeFileUpload(upload.uploadId)">{{ 'Remove' | translate }}</button> }
+                </div>
+              }
+            </div>
+          } @else if (isMatrix(row.node)) {
             <div class="retail-matrix-scroll">
               @if (row.node.matrixParts === 2) {
                 @let groups = matrixGroups(row.node);
@@ -546,6 +564,7 @@
           }
         </div>
       }
+      @if (fileUploadError()) { <p class="error" role="alert">{{ fileUploadError() }}</p> }
       <footer>
         <button type="button" [disabled]="disabled()" (click)="cancelEditor()">{{ 'Cancel' | translate }}</button>
         <button type="button" [disabled]="disabled() || !editorCanSave()" (click)="saveEditor()">{{ 'Save' | translate }}</button>
