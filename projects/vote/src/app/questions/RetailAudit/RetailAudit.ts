@@ -220,6 +220,12 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   isVoiceRecord(node: RetailAuditChildNode): boolean { return node.questionType === FormQuestionTypesEnum.VoiceRecord; }
   voiceRecordingState(node: RetailAuditChildNode): VoiceRecordingSnapshot | undefined { return this.voiceRecordingStates()[node.questionId]; }
   voiceStates(node: RetailAuditChildNode): readonly FileUploadState[] { return this.voiceUploadStates()[node.questionId] ?? []; }
+  voiceSavedFileCount(node: RetailAuditChildNode): number {
+    const answer = node.answer;
+    if (!answer || typeof answer !== 'object' || Array.isArray(answer)) return 0;
+    const files = (answer as Record<string, unknown>)['files'];
+    return Array.isArray(files) ? files.length : 0;
+  }
   async startVoiceRecording(questionId: string): Promise<void> {
     if (this.disabled()) return;
     const scope = this.voiceUploadScopes.get(questionId);
