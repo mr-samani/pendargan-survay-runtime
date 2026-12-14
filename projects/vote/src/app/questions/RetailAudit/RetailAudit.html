@@ -123,11 +123,8 @@
                   }
                 </div>
               }
-              @if (row.node.answer && typeof row.node.answer === 'object' && !Array.isArray(row.node.answer)) {
-                @let savedFiles = $any(row.node.answer).files;
-                @if (savedFiles?.length) {
-                  <small>{{ savedFiles.length }} {{ 'saved recording' | translate }}</small>
-                }
+              @if (voiceSavedFileCount(row.node) > 0) {
+                <small>{{ voiceSavedFileCount(row.node) }} saved recording(s)</small>
               }
             </div>
           } @else if (isMatrix(row.node)) {
