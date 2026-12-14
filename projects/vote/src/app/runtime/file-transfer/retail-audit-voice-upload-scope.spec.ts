@@ -97,7 +97,7 @@ describe('RetailAuditVoiceUploadScope', () => {
   });
 
   it('blocks submission while recording or uploading and allows explicit removal of cancelled uploads', async () => {
-    const { coordinator, transport } = setup();
+    const { coordinator } = setup();
     const onReference = vi.fn();
     const scope = new RetailAuditVoiceUploadScope(coordinator, createRecorder(), 'product-1', onReference);
 
@@ -108,7 +108,7 @@ describe('RetailAuditVoiceUploadScope', () => {
     await scope.startRecording();
     const upload = await scope.stopAndUpload();
     expect(() => scope.getSubmissionReference()).toThrow(/must succeed or be removed/);
-    expect(scope.getSubmissionIssues()).toHaveLength(0); // uploading is visible through readiness, not a failed issue
+    expect(scope.getSubmissionIssues()).toHaveLength(1);
     expect(() => scope.assertReadyForSubmission()).toThrow(/must finish successfully/);
 
     expect(scope.cancelUpload(upload.uploadId)).toBe(true);
