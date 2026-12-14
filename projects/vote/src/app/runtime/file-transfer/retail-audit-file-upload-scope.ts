@@ -36,6 +36,11 @@ export class RetailAuditFileUploadScope {
   }
 
   setInitialAnswer(questionId: string, answer: AnswerValue): void {
+    this.setAnswer(questionId, answer);
+  }
+
+  /** Keeps the coordinator's validation/counting snapshot aligned with draft edits. */
+  setAnswer(questionId: string, answer: AnswerValue): void {
     this.assertActive();
     this.observedQuestions.add(questionId);
     this.answers.set(questionId, answer);
