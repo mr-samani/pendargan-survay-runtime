@@ -14,13 +14,20 @@ export function getVoicePlaybackUrl(
   let url = candidate.trim();
   if (!url) return null;
 
-  // The legacy file URL pipe expands these server-provided URL placeholders.
-  url = url
-    .replaceAll('{FileServerUrl}', config.fileServerUrl ?? '')
-    .replaceAll('{PollThemeBaseUrl}', config.pollThemeBaseUrl ?? '');
-  if (!url || url.includes('{FileServerUrl}') || url.includes('{PollThemeBaseUrl}')) return null;
+  // Match the legacy file URL pipe, but fail closed when a required base URL is absent.
+  const placeholders: readonly [string, string | undefined][] = [
+    ['{FileServerUrl}', config.fileServerUrl],
+    ['{PollThemeBaseUrl}', config.pollThemeBaseUrl],
+  ];
+  for (const [placeholder, configuredValue] of placeholders) {
+    if (!url.includes(placeholder)) continue;
+    const baseUrl = configuredValue?.trim();
+    if (!baseUrl) return null;
+    url = url.replaceAll(placeholder, baseUrl);
+  }
 
-  if (url.includes('\\') || url.startsWith('//') ||
+  if (!url || url.includes('{FileServerUrl}') || url.includes('{PollThemeBaseUrl}') ||
+      url.includes('\\\\') || url.startsWith('//') ||
       Array.from(url).some(character => {
         const code = character.charCodeAt(0);
         return code < 32 || code === 127;
