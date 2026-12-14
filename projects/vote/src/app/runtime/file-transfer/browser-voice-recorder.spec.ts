@@ -105,10 +105,16 @@ describe('BrowserVoiceRecorder', () => {
     expect(unsupported.getState().status).toBe('error');
     unsupported.dispose();
   });
-  it('uses the archived voice-upload filename convention', () => {
-    const file = createLegacyVoiceUploadFile(new Blob(['voice'], { type: 'audio/webm' }), 'poll-42');
-    expect(file.name).toBe('recorded_voice_poll-42.ogg');
-    expect(file.type).toBe('audio/ogg');
+  it('preserves the actual recording container in the voice upload filename and MIME type', () => {
+    const webm = createLegacyVoiceUploadFile(new Blob(['voice'], { type: 'audio/webm;codecs=opus' }), 'poll-42');
+    expect(webm.name).toBe('recorded_voice_poll-42.webm');
+    expect(webm.type).toBe('audio/webm');
+
+    const ogg = createLegacyVoiceUploadFile(new Blob(['voice'], { type: 'audio/ogg;codecs=opus' }), 'poll-42');
+    expect(ogg.name).toBe('recorded_voice_poll-42.ogg');
+    expect(ogg.type).toBe('audio/ogg');
+
+    expect(() => createLegacyVoiceUploadFile(new Blob(), 'poll-42')).toThrow(/MIME type is not supported/);
     expect(() => createLegacyVoiceUploadFile(new Blob(), ' ')).toThrow();
   });
   it('queues recorded voice through the shared file-upload runtime and token metadata', () => {
@@ -122,7 +128,8 @@ describe('BrowserVoiceRecorder', () => {
     }, 'poll-42', {
       formGuid: 'form-guid', pollUniqueId: 'poll-42', idCode: '123', formUniqueId: 'form-unique',
     }, { uniqueId: 'voice-token' });
-    expect(state.fileName).toBe('recorded_voice_poll-42.ogg');
+    expect(state.fileName).toBe('recorded_voice_poll-42.webm');
+    expect(state.fileType).toBe('audio/webm');
     expect(state.status).toBe('ready');
     expect(runtime.start(state.uploadId)).toBe(true);
     expect(transport.options).toMatchObject({
