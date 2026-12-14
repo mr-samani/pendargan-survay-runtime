@@ -174,4 +174,4 @@
 .retail-voice-record { display: grid; gap: .5rem; padding: .65rem; border: 1px solid var(--input-border, #cbd5e1); border-radius: 8px; }
 .retail-voice-controls, .retail-voice-upload { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
 .retail-voice-upload { padding-block: .4rem; border-top: 1px solid var(--divider-color, #e2e8f0); }
-.retail-voice-upload > span { flex: 1; overflow-wrap: anywhere; }
+.retail-voice-upload > span { flex: 1; }

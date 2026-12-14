@@ -1,10 +1,33 @@
 /** Returns a safe browser-playable URL from persisted VoiceRecord metadata. */
-export function getVoicePlaybackUrl(file: Readonly<Record<string, unknown>>): string | null {
+export interface VoicePlaybackUrlConfig {
+  readonly fileServerUrl?: string;
+  readonly pollThemeBaseUrl?: string;
+}
+
+export function getVoicePlaybackUrl(
+  file: Readonly<Record<string, unknown>>,
+  config: VoicePlaybackUrlConfig = {},
+): string | null {
   const candidate = file['addressUrl'] ?? file['address'];
   if (typeof candidate !== 'string') return null;
 
-  const url = candidate.trim();
-  if (!url || url.includes('\\') || url.startsWith('//') ||
+  let url = candidate.trim();
+  if (!url) return null;
+
+  // Match the legacy file URL pipe, but fail closed when a required base URL is absent.
+  const placeholders: readonly [string, string | undefined][] = [
+    ['{FileServerUrl}', config.fileServerUrl],
+    ['{PollThemeBaseUrl}', config.pollThemeBaseUrl],
+  ];
+  for (const [placeholder, configuredValue] of placeholders) {
+    if (!url.includes(placeholder)) continue;
+    const baseUrl = configuredValue?.trim();
+    if (!baseUrl) return null;
+    url = url.replaceAll(placeholder, baseUrl);
+  }
+
+  if (!url || url.includes('{FileServerUrl}') || url.includes('{PollThemeBaseUrl}') ||
+      url.includes('\\') || url.startsWith('//') ||
       Array.from(url).some(character => {
         const code = character.charCodeAt(0);
         return code < 32 || code === 127;
