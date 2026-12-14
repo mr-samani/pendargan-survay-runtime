@@ -239,6 +239,9 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     const next = node.answer.filter(item =>
       !item || typeof item !== 'object' || Array.isArray(item) ||
       (item as Record<string, unknown>)['fileUniqueId'] !== fileUniqueId);
+    const activeUpload = this.voiceUploadScopes.get(questionId)?.getUploadStates()
+      .find(state => state.result?.fileUniqueId === fileUniqueId);
+    if (activeUpload) this.voiceUploadScopes.get(questionId)?.removeUpload(activeUpload.uploadId);
     this.updateDraft(questionId, next as AnswerValue, []);
   }
   async startVoiceRecording(questionId: string): Promise<void> {
