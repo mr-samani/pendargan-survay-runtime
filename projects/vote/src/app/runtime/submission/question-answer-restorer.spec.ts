@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import type { SurveyQuestionDefinition } from '../definition/definition.types';
 import { projectCanonicalAnswerToLegacy } from '../session/legacy-answer-state-projection';
 import { restoreQuestionAnswer } from './question-answer-restorer';
+import { serializeQuestionAnswer } from './question-answer-serializer';
 
 function question(type: FormQuestionTypesEnum): SurveyQuestionDefinition {
   return {
@@ -120,6 +121,29 @@ describe('restoreQuestionAnswer', () => {
     expect(voice.answer.value).toMatchObject([{
       fileId: 9, fileUniqueId: 'voice-guid', name: 'recording.ogg', ext: 'ogg', progress: 100,
     }]);
+
+    const webmVoice = restoreQuestionAnswer(
+      question(FormQuestionTypesEnum.VoiceRecord),
+      saved([{
+        files: [new VoterFileDetailDto({
+          file: new VoterAndFormQuestionFilesLimitedDto({
+            id: 10, uniqueId: 'voice-webm-guid', fileName: 'recording.webm',
+            size: 4096, extension: 'webm', contentType: 'audio/webm',
+          }),
+        })],
+      }]),
+    );
+    expect(webmVoice.answer.value).toMatchObject([{
+      fileId: 10, fileUniqueId: 'voice-webm-guid', name: 'recording.webm',
+      ext: 'webm', fileType: 'audio/webm',
+    }]);
+    const resubmitted = serializeQuestionAnswer(
+      question(FormQuestionTypesEnum.VoiceRecord),
+      webmVoice.answer,
+    );
+    expect(resubmitted[0].files?.[0]).toMatchObject({
+      fileId: 10, fileUniqueId: 'voice-webm-guid', order: 0,
+    });
 
     const captcha = restoreQuestionAnswer(
       question(FormQuestionTypesEnum.Captcha),
