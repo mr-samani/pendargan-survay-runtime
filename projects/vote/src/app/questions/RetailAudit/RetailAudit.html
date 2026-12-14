@@ -127,6 +127,12 @@
                 <div class="retail-voice-upload retail-voice-saved">
                   <span>{{ savedFile['name'] || savedFile['fileUniqueId'] }}</span>
                   <small>{{ savedFile['humanSize'] || savedFile['size'] }}</small>
+                  @if (voicePlaybackUrl(savedFile); as playbackUrl) {
+                    <audio class="retail-voice-player" controls preload="none" [src]="playbackUrl"
+                      [attr.aria-label]="('Play recording' | translate) + ': ' + (savedFile['name'] || '')"></audio>
+                  } @else {
+                    <small class="retail-voice-unavailable">{{ 'AudioPlaybackUnavailable' | translate }}</small>
+                  }
                   @if (voiceFileUniqueId(savedFile)) {
                     <button type="button" [disabled]="disabled()" (click)="removeSavedVoiceFile(row.node.questionId, voiceFileUniqueId(savedFile))">{{ 'Remove' | translate }}</button>
                   }
