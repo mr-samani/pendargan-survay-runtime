@@ -294,7 +294,11 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     const editor = this.activeEditor();
     const draft = this.editorDraft();
     if (!editor || !draft || !this.controller || !this.editorCanSave()) return;
-    try { this.fileUploadScope?.assertReadyForSubmission(); } catch (error) { this.fileUploadError.set(error instanceof Error ? error.message : 'Wait for file uploads to finish or remove them.'); return; }
+    const uploadIssues = this.fileUploadScope?.getSubmissionIssues() ?? [];
+    if (uploadIssues.length > 0) {
+      this.fileUploadError.set('Wait for file uploads to finish or remove incomplete uploads.');
+      return;
+    }
     const current = this.snapshot()?.selectedRetailAuditItems.find((item) =>
       item.retailAuditItemId === editor.itemId);
     if (!current) return;
