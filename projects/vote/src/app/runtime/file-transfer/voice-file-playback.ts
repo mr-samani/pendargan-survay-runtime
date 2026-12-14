@@ -27,7 +27,7 @@ export function getVoicePlaybackUrl(
   }
 
   if (!url || url.includes('{FileServerUrl}') || url.includes('{PollThemeBaseUrl}') ||
-      url.includes('\\\\') || url.startsWith('//') ||
+      url.includes('\\') || url.startsWith('//') ||
       Array.from(url).some(character => {
         const code = character.charCodeAt(0);
         return code < 32 || code === 127;
