@@ -129,7 +129,7 @@
                   <small>{{ savedFile['humanSize'] || savedFile['size'] }}</small>
                   @if (voicePlaybackUrl(savedFile); as playbackUrl) {
                     <audio class="retail-voice-player" controls preload="none" [src]="playbackUrl"
-                      [attr.aria-label]="('Play recording' | translate) + ': ' + (savedFile['name'] || '')"></audio>
+                      [attr.aria-label]="'Play recording' | translate"></audio>
                   } @else {
                     <small class="retail-voice-unavailable">{{ 'AudioPlaybackUnavailable' | translate }}</small>
                   }
