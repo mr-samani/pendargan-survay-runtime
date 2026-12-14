@@ -10,7 +10,7 @@ import type { AnswerValue } from '../../runtime/state/answer-state.types';
 import type { SurveyDefinition, SurveyQuestionDefinition } from '../../runtime/definition/definition.types';
 import { SurveyFileTransferHost, type SurveyFileTransferSession } from '../../runtime/file-transfer/survey-file-transfer-host';
 import { RetailAuditFileUploadScope } from '../../runtime/file-transfer/retail-audit-file-upload-scope';
-import { RetailAuditVoiceUploadScope } from '../../runtime/file-transfer/retail-audit-voice-upload-scope';
+import { RetailAuditVoiceUploadScope, isVoiceQuestionReadyForSave } from '../../runtime/file-transfer/retail-audit-voice-upload-scope';
 import type { FileUploadState, FileUploadToken } from '../../runtime/file-transfer/file-upload-runtime';
 import type { VoiceRecordingSnapshot } from '../../runtime/file-transfer/browser-voice-recorder';
 import { DynamicDataHttpLoader, type DynamicDataOption } from '../../runtime/data/dynamic-data-http-loader';
@@ -99,9 +99,8 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     this.editorRows().every((row) => isRetailAuditChildEditorSupported(row.node)) &&
     !this.editorFormulaProjection()?.diagnostics?.some(item => item.severity === 'error') &&
     Object.values(this.fileUploadStates()).every(states => states.every(state => state.status === 'succeeded')) &&
-    Object.values(this.voiceUploadStates()).every(states => states.every(state => state.status === 'succeeded')) &&
-    Object.values(this.voiceRecordingStates()).every(state =>
-      state.status !== 'requesting-permission' && state.status !== 'recording' && state.status !== 'stopping'));
+    Object.entries(this.voiceUploadStates()).every(([questionId, states]) =>
+      isVoiceQuestionReadyForSave(this.voiceRecordingStates()[questionId], states)));
   readonly formQuestionTypes = FormQuestionTypesEnum;
 
   private readonly filterEffect = effect(() => {
