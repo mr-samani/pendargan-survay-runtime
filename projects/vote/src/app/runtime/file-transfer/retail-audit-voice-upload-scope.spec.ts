@@ -96,6 +96,57 @@ describe('RetailAuditVoiceUploadScope', () => {
     coordinator.dispose();
   });
 
+  it('blocks submission while recording or uploading and allows explicit removal of cancelled uploads', async () => {
+    const { coordinator } = setup();
+    const onReference = vi.fn();
+    const scope = new RetailAuditVoiceUploadScope(coordinator, createRecorder(), 'product-1', onReference);
+
+    await scope.startRecording();
+    expect(() => scope.assertReadyForSubmission()).toThrow(/active voice recording/);
+    expect(scope.cancelRecording()).toBe(true);
+
+    await scope.startRecording();
+    const upload = await scope.stopAndUpload();
+    expect(() => scope.getSubmissionReference()).toThrow(/finish successfully or be removed/);
+    expect(scope.getSubmissionIssues()).toHaveLength(1);
+    expect(() => scope.assertReadyForSubmission()).toThrow(/must finish successfully/);
+
+    expect(scope.cancelUpload(upload.uploadId)).toBe(true);
+    expect(scope.getSubmissionIssues()).toHaveLength(1);
+    expect(scope.removeUpload(upload.uploadId)).toBe(true);
+    expect(scope.getSubmissionIssues()).toHaveLength(0);
+    expect(onReference).toHaveBeenLastCalledWith(null);
+
+    scope.dispose();
+    coordinator.dispose();
+  });
+
+  it('removes failed voice uploads and clears a previously published reference', async () => {
+    const { coordinator, transport } = setup();
+    const onReference = vi.fn();
+    const scope = new RetailAuditVoiceUploadScope(coordinator, createRecorder(), 'product-1', onReference);
+
+    await scope.startRecording();
+    const upload = await scope.stopAndUpload();
+    transport.calls[0].callbacks.onSuccess({ fileid: '41', fileidunique: 'voice-complete' });
+    expect(scope.getSubmissionReference()).toEqual({ fileId: 41, fileUniqueId: 'voice-complete' });
+
+    await scope.startRecording();
+    const failedUpload = await scope.stopAndUpload();
+    transport.calls[1].callbacks.onError(new Error('network failure'));
+    expect(scope.getSubmissionIssues()).toHaveLength(1);
+    expect(scope.removeUpload(failedUpload.uploadId)).toBe(true);
+    expect(scope.getSubmissionIssues()).toHaveLength(0);
+    expect(scope.getSubmissionReference()).toEqual({ fileId: 41, fileUniqueId: 'voice-complete' });
+
+    expect(scope.removeUpload(upload.uploadId)).toBe(true);
+    expect(onReference).toHaveBeenLastCalledWith(null);
+    expect(() => scope.getSubmissionReference()).toThrow(/Exactly one completed/);
+
+    scope.dispose();
+    coordinator.dispose();
+  });
+
   it('does not allow a product to retry or cancel another product recording', async () => {
     const { coordinator } = setup();
     const first = new RetailAuditVoiceUploadScope(coordinator, createRecorder(), 'product-1', vi.fn());

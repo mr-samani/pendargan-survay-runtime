@@ -268,7 +268,11 @@ export class SurveyFileUploadCoordinator {
   /** Maps the single successful voice upload to the legacy voter-detail metadata. */
   getVoiceSubmissionReference(answerInstanceId = 'root'): VoiceFileSubmissionReference {
     this.assertActive();
-    const completed = this.getVoiceStates(answerInstanceId).filter((state) => state.status === 'succeeded');
+    const states = this.getVoiceStates(answerInstanceId);
+    if (states.some((state) => state.status !== 'succeeded')) {
+      throw new Error('Every voice upload must succeed or be removed before submission.');
+    }
+    const completed = states.filter((state) => state.status === 'succeeded');
     if (completed.length !== 1 || !completed[0].result) {
       throw new Error('Exactly one completed voice upload is required.');
     }

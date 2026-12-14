@@ -21,7 +21,7 @@ export class RetailAuditVoiceUploadScope {
     private readonly coordinator: SurveyFileUploadCoordinator,
     private readonly recorder: BrowserVoiceRecorder,
     readonly productInstanceId: string,
-    private readonly onVoiceReferenceChange: (reference: VoiceFileSubmissionReference) => void,
+    private readonly onVoiceReferenceChange: (reference: VoiceFileSubmissionReference | null) => void,
   ) {
     if (!productInstanceId.trim()) {
       throw new Error('A RetailAudit product instance ID is required for voice isolation.');
@@ -69,8 +69,35 @@ export class RetailAuditVoiceUploadScope {
     return this.ownsUpload(uploadId) && this.coordinator.cancel(uploadId);
   }
 
-  getSubmissionReference(): VoiceFileSubmissionReference {
+  /** Removes a failed, cancelled or completed upload from this product only. */
+  removeUpload(uploadId: string): boolean {
     this.assertActive();
+    if (!this.ownsUpload(uploadId) || !this.coordinator.remove(uploadId)) return false;
+    this.publishCurrentReference();
+    return true;
+  }
+
+  getSubmissionIssues() {
+    this.assertActive();
+    const ownedIds = new Set(this.getUploadStates().map(state => state.uploadId));
+    return Object.freeze(this.coordinator.getSubmissionIssues().filter(issue => ownedIds.has(issue.uploadId)));
+  }
+
+  /** Prevents saving while the microphone or any selected voice upload is unfinished. */
+  assertReadyForSubmission(): void {
+    this.assertActive();
+    const status = this.recorder.getState().status;
+    if (status === 'requesting-permission' || status === 'recording' || status === 'stopping') {
+      throw new Error('Stop or cancel the active voice recording before submission.');
+    }
+    const issues = this.getSubmissionIssues();
+    if (issues.length > 0) {
+      throw new Error('Voice uploads must finish successfully or be removed before submission.');
+    }
+  }
+
+  getSubmissionReference(): VoiceFileSubmissionReference {
+    this.assertReadyForSubmission();
     return this.coordinator.getVoiceSubmissionReference(this.productInstanceId);
   }
 
@@ -84,7 +111,15 @@ export class RetailAuditVoiceUploadScope {
   private onUploadState(state: FileUploadState): void {
     if (this.disposed || state.status !== 'succeeded' || !this.ownsUpload(state.uploadId)) return;
     this.coordinator.retainLatestVoiceUpload(state.uploadId, this.productInstanceId);
-    this.onVoiceReferenceChange(this.coordinator.getVoiceSubmissionReference(this.productInstanceId));
+    this.publishCurrentReference();
+  }
+
+  private publishCurrentReference(): void {
+    try {
+      this.onVoiceReferenceChange(this.coordinator.getVoiceSubmissionReference(this.productInstanceId));
+    } catch {
+      this.onVoiceReferenceChange(null);
+    }
   }
 
   private ownsUpload(uploadId: string): boolean {
