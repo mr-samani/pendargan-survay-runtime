@@ -223,8 +223,20 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   isVoiceRecord(node: RetailAuditChildNode): boolean { return node.questionType === FormQuestionTypesEnum.VoiceRecord; }
   voiceRecordingState(node: RetailAuditChildNode): VoiceRecordingSnapshot | undefined { return this.voiceRecordingStates()[node.questionId]; }
   voiceStates(node: RetailAuditChildNode): readonly FileUploadState[] { return this.voiceUploadStates()[node.questionId] ?? []; }
-  voiceSavedFileCount(node: RetailAuditChildNode): number {
-    return Array.isArray(node.answer) ? node.answer.length : 0;
+  voiceSavedFiles(node: RetailAuditChildNode): readonly Record<string, unknown>[] {
+    return Array.isArray(node.answer)
+      ? node.answer.filter((item): item is Record<string, unknown> =>
+          !!item && typeof item === 'object' && !Array.isArray(item))
+      : [];
+  }
+  removeSavedVoiceFile(questionId: string, fileUniqueId: string): void {
+    if (this.disabled() || !fileUniqueId) return;
+    const node = this.editorRows().find(row => row.node.questionId === questionId)?.node;
+    if (!node || !Array.isArray(node.answer)) return;
+    const next = node.answer.filter(item =>
+      !item || typeof item !== 'object' || Array.isArray(item) ||
+      (item as Record<string, unknown>)['fileUniqueId'] !== fileUniqueId);
+    this.updateDraft(questionId, next as AnswerValue, []);
   }
   async startVoiceRecording(questionId: string): Promise<void> {
     if (this.disabled()) return;
