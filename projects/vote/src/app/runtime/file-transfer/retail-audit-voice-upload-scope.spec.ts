@@ -8,13 +8,14 @@ import {
 } from './browser-voice-recorder';
 import {
   FileUploadRuntime,
+  type FileUploadState,
   type FileUploadCallbacks,
   type FileUploadTask,
   type FileUploadTransport,
   type TusFileUploadOptions,
 } from './file-upload-runtime';
 import { SurveyFileUploadCoordinator } from './survey-file-upload-coordinator';
-import { RetailAuditVoiceUploadScope } from './retail-audit-voice-upload-scope';
+import { RetailAuditVoiceUploadScope, isVoiceQuestionReadyForSave } from './retail-audit-voice-upload-scope';
 
 class FakeTransport implements FileUploadTransport {
   readonly calls: Array<{ callbacks: FileUploadCallbacks }> = [];
@@ -163,9 +164,11 @@ describe('RetailAuditVoiceUploadScope', () => {
   });
 
   it('keeps RetailAudit save disabled while voice recording or upload is unfinished', async () => {
-    const { isVoiceQuestionReadyForSave } = await import('./retail-audit-voice-upload-scope');
     const ready = (status: string, uploads: Array<{ status: string }> = []) =>
-      isVoiceQuestionReadyForSave({ status, durationMs: 0 } as never, uploads as never);
+      isVoiceQuestionReadyForSave(
+        { status, durationMs: 0 } as unknown as VoiceRecordingSnapshot,
+        uploads as unknown as FileUploadState[],
+      );
 
     expect(ready('idle')).toBe(true);
     expect(ready('recorded')).toBe(true);
