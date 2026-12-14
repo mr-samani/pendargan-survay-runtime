@@ -167,4 +167,5 @@ describe('legacy formula function compatibility', () => {
     const functions = createLegacyFormulaFunctions();
     expect(Number.isNaN(functions.avgWeakData(0, Number.NaN, 1))).toBe(true);
   });
-\n});
+
+});
