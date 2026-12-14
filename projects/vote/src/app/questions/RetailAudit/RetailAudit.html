@@ -91,9 +91,9 @@
             @let recording = voiceRecordingState(row.node);
             <div class="retail-voice-record" [attr.data-status]="recording?.status ?? 'idle'">
               <div class="retail-voice-controls">
-                @if (recording?.status === 'recording' || recording?.status === 'requesting-permission') {
-                  <span role="status">{{ recording?.status === 'recording' ? 'Recording…' : 'Requesting microphone permission…' }}</span>
-                  <button type="button" [disabled]="disabled()" (click)="stopVoiceRecording(row.node.questionId)">{{ 'Stop' | translate }}</button>
+                @if (recording?.status === 'recording' || recording?.status === 'requesting-permission' || recording?.status === 'stopping') {
+                  <span role="status">{{ recording?.status === 'recording' ? 'Recording…' : recording?.status === 'stopping' ? 'Finalizing recording…' : 'Requesting microphone permission…' }}</span>
+                  <button type="button" [disabled]="disabled() || recording?.status !== 'recording'" (click)="stopVoiceRecording(row.node.questionId)">{{ 'Stop' | translate }}</button>
                   <button type="button" [disabled]="disabled()" (click)="cancelVoiceRecording(row.node.questionId)">{{ 'Cancel' | translate }}</button>
                 } @else {
                   <button type="button" [disabled]="disabled() || !fileUploadScopeAvailable()" (click)="startVoiceRecording(row.node.questionId)">
