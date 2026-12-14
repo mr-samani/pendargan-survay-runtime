@@ -11,6 +11,22 @@ describe('getVoicePlaybackUrl', () => {
       .toBe('HTTPS://files.example.test/voice.webm');
   });
 
+  it('expands the legacy file-server URL placeholders from application configuration', () => {
+    expect(getVoicePlaybackUrl(
+      { addressUrl: '{FileServerUrl}/uploads/voice.webm' },
+      { fileServerUrl: 'https://cdn.example.test' },
+    )).toBe('https://cdn.example.test/uploads/voice.webm');
+    expect(getVoicePlaybackUrl(
+      { address: '{PollThemeBaseUrl}/media/voice.ogg' },
+      { pollThemeBaseUrl: '/tenant-theme' },
+    )).toBe('/tenant-theme/media/voice.ogg');
+    expect(getVoicePlaybackUrl({ addressUrl: '{FileServerUrl}/voice.webm' })).toBeNull();
+    expect(getVoicePlaybackUrl(
+      { addressUrl: '{FileServerUrl}/voice.webm' },
+      { fileServerUrl: 'javascript:alert(1)' },
+    )).toBeNull();
+  });
+
   it('supports relative API paths and trims whitespace', () => {
     expect(getVoicePlaybackUrl({ addressUrl: '  /api/files/voice/42  ' })).toBe('/api/files/voice/42');
     expect(getVoicePlaybackUrl({ addressUrl: 'media/voice/42' })).toBe('media/voice/42');
