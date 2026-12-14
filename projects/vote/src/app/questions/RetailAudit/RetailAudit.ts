@@ -333,7 +333,16 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
         this.refreshVoiceStates();
       });
       this.refreshFileUploadStates(); this.refreshVoiceStates(); this.fileUploadError.set(null);
-    } catch (error) { if (initialization === this.fileUploadInitialization) this.fileUploadError.set(error instanceof Error ? error.message : 'File upload could not be initialized.'); }
+    } catch (error) {
+      if (initialization === this.fileUploadInitialization) {
+        // Initialization can fail after the session and some per-question recorders
+        // have been created (for example, when MediaRecorder is unavailable).
+        // Tear down the partial graph so the editor cannot expose enabled controls
+        // backed by missing scopes or retain microphone/upload resources.
+        this.disposeFileUploads();
+        this.fileUploadError.set(error instanceof Error ? error.message : 'File upload could not be initialized.');
+      }
+    }
   }
   private refreshFileUploadStates(): void {
     const scope = this.fileUploadScope; if (!scope) { this.fileUploadStates.set({}); return; }
