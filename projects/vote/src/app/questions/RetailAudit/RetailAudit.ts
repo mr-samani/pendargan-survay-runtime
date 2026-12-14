@@ -92,6 +92,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   readonly locationBusyIds = signal<ReadonlySet<string>>(new Set());
   readonly fileUploadStates = signal<Readonly<Record<string, readonly FileUploadState[]>>>({});
   readonly fileUploadError = signal<string | null>(null);
+  readonly fileTransferReady = signal(true);
   readonly voiceRecordingStates = signal<Readonly<Record<string, VoiceRecordingSnapshot>>>({});
   readonly voiceUploadStates = signal<Readonly<Record<string, readonly FileUploadState[]>>>({});
 
@@ -99,6 +100,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   readonly editorCanSave = computed(() => isRetailAuditChildTreeStructurallyValid(this.editorDraft() ?? []) &&
     this.editorRows().every((row) => isRetailAuditChildEditorSupported(row.node)) &&
     !this.editorFormulaProjection()?.diagnostics?.some(item => item.severity === 'error') &&
+    this.fileTransferReady() &&
     Object.values(this.fileUploadStates()).every(states => states.every(state => state.status === 'succeeded')) &&
     Object.entries(this.voiceUploadStates()).every(([questionId, states]) =>
       isVoiceQuestionReadyForSave(this.voiceRecordingStates()[questionId], states)));
@@ -322,7 +324,8 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     const childNodes = flattenRetailAuditChildRows(nodes).map(row => row.node);
     const questions = childNodes.filter(node => this.isFileUpload(node));
     const voiceQuestions = childNodes.filter(node => this.isVoiceRecord(node));
-    if (!questions.length && !voiceQuestions.length) return;
+    if (!questions.length && !voiceQuestions.length) { this.fileTransferReady.set(true); return; }
+    this.fileTransferReady.set(false);
     if (!this.fileTransferHost.isAvailable) { this.fileUploadError.set('File upload is not configured for this form.'); return; }
     const initialization = ++this.fileUploadInitialization; const editor = this.activeEditor(); if (!editor) return;
     try {
@@ -353,6 +356,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
         this.refreshVoiceStates();
       });
       this.refreshFileUploadStates(); this.refreshVoiceStates(); this.fileUploadError.set(null);
+      this.fileTransferReady.set(true);
     } catch (error) {
       if (initialization === this.fileUploadInitialization) {
         // Initialization can fail after the session and some per-question recorders
@@ -360,6 +364,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
         // Tear down the partial graph so the editor cannot expose enabled controls
         // backed by missing scopes or retain microphone/upload resources.
         this.disposeFileUploads();
+        this.fileTransferReady.set(false);
         this.fileUploadError.set(error instanceof Error ? error.message : 'File upload could not be initialized.');
       }
     }
@@ -389,7 +394,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     this.voiceRecordingStates.set({});
     this.voiceUploadStates.set({});
     this.fileUploadScope?.dispose(); this.fileUploadScope = undefined; this.fileTransferSession?.coordinator.dispose(); this.fileTransferSession = undefined;
-    this.fileUploadStates.set({}); this.fileUploadError.set(null);
+    this.fileUploadStates.set({}); this.fileUploadError.set(null); this.fileTransferReady.set(true);
   }
   updateText(questionId: string, value: string): void {
     const node = this.editorRows().find((row) => row.node.questionId === questionId)?.node;
@@ -420,7 +425,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   saveEditor(): void {
     const editor = this.activeEditor();
     const draft = this.editorDraft();
-    if (!editor || !draft || !this.controller || !this.editorCanSave()) return;
+    if (!editor || !draft || !this.controller || !this.fileTransferReady() || !this.editorCanSave()) return;
     const uploadIssues = this.fileUploadScope?.getSubmissionIssues() ?? [];
     if (uploadIssues.length > 0) {
       this.fileUploadError.set('Wait for file uploads to finish or remove incomplete uploads.');
