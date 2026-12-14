@@ -466,4 +466,39 @@ describe('restoreRetailAuditAnswer', () => {
     ]);
     expect(temporaryPayload.repeatSections[1]?.voterAnswerDetails?.[1]?.answerDescription).toBe('4');
   });
+
+  it('restores a RetailAudit child when the saved identity matches the definition ID', () => {
+    const base = definition();
+    const savedPage = new FormSectionLoopQuestionAnswerDto({
+      loopNumber: 14,
+      voterVariables: [],
+      sectionQuestionAnswerDetail: [
+        new GetFormQuestionAnswerDto({
+          uniqueId: 'retail-db',
+          questionType: FormQuestionTypesEnum.RetailAudit,
+          voterAnswerDetailDto: [new VoterAnswerDetailDto({ dynamicDataRecordId: 14, answerTitle: 'ID-matched product' })],
+        }),
+        new GetFormQuestionAnswerDto({
+          uniqueId: 'child',
+          questionType: FormQuestionTypesEnum.Numeric,
+          voterAnswerDetailDto: [new VoterAnswerDetailDto({ answerDescription: '27' })],
+        }),
+      ],
+    });
+
+    const restored = restoreRetailAuditAnswer(base.retail, base.definition, [savedPage]);
+
+    expect(restored.diagnostics).toEqual([]);
+    expect(restored.answer.value).toMatchObject([{
+      identificationCode: 14,
+      formValid: true,
+      questionChilds: [{ questionId: 'child-db', answer: '27' }],
+    }]);
+    const submitted = serializeRetailAuditRows(base.retail, restored.answer, base.definition, false);
+    expect(submitted.repeatSections[0].voterAnswerDetails).toMatchObject([
+      { formQuestionUniqueId: 'retail-db', dynamicDataRecordId: 14 },
+      { formQuestionUniqueId: 'child-db', dynamicDataRecordId: 14, answerDescription: '27' },
+    ]);
+  });
+
 });
