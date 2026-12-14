@@ -43,6 +43,9 @@ describe('BrowserVoiceRecorder', () => {
     expect(recorder.start).toHaveBeenCalledOnce();
     expect(recorder.stop).toHaveBeenCalledOnce();
     expect(result.file.name).toBe('answer.ogg');
+    expect(result.mimeType).toBe('audio/webm;codecs=opus');
+    expect(result.blob.type).toBe('audio/webm;codecs=opus');
+    expect(result.file.type).toBe('audio/webm;codecs=opus');
     expect(result.blob.size).toBeGreaterThan(0);
     expect(result.durationMs).toBe(1250);
     expect(track.stop).toHaveBeenCalledOnce();
