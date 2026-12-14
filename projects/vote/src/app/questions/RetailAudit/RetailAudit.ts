@@ -224,10 +224,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   voiceRecordingState(node: RetailAuditChildNode): VoiceRecordingSnapshot | undefined { return this.voiceRecordingStates()[node.questionId]; }
   voiceStates(node: RetailAuditChildNode): readonly FileUploadState[] { return this.voiceUploadStates()[node.questionId] ?? []; }
   voiceSavedFileCount(node: RetailAuditChildNode): number {
-    const answer = node.answer;
-    if (!answer || typeof answer !== 'object' || Array.isArray(answer)) return 0;
-    const files = (answer as Record<string, unknown>)['files'];
-    return Array.isArray(files) ? files.length : 0;
+    return Array.isArray(node.answer) ? node.answer.length : 0;
   }
   async startVoiceRecording(questionId: string): Promise<void> {
     if (this.disabled()) return;
@@ -319,17 +316,12 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
           session.coordinator,
           this.fileTransferHost.createBrowserVoiceRecorder(),
           editor.itemId + ':' + node.questionId,
-          reference => this.updateDraft(node.questionId, { files: reference ? [reference] : [] } as unknown as AnswerValue, []),
+          reference => this.updateDraft(node.questionId, (reference ? [reference] : []) as unknown as AnswerValue, []),
         );
         this.voiceUploadScopes.set(node.questionId, voiceScope);
         this.voiceRecordingSubscriptions.set(node.questionId, voiceScope.subscribeRecording(state => {
           this.voiceRecordingStates.update(current => Object.freeze({ ...current, [node.questionId]: state }));
         }));
-        const existing = node.answer && typeof node.answer === 'object' && !Array.isArray(node.answer)
-          ? (node.answer as Record<string, unknown>)['files'] : undefined;
-        if (Array.isArray(existing)) {
-          this.voiceRecordingStates.update(current => Object.freeze({ ...current, [node.questionId]: voiceScope.getRecordingState() }));
-        }
       }
       this.fileUploadSubscription = session.runtime.subscribe(() => {
         this.refreshFileUploadStates();
