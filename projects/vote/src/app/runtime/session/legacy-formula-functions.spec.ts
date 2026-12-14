@@ -149,4 +149,22 @@ describe('legacy formula function compatibility', () => {
       message: 'message',
     });
   });
-});
+
+  it('preserves archived avgWeakData behavior for zero and negative weights', () => {
+    const functions = createLegacyFormulaFunctions();
+    expect(functions.avgWeakData(0, 5, 1, 9, -1)).toBe(0);
+    expect(functions.avgWeakData(0, 5, 0, 9, 0)).toBe(0);
+    expect(functions.avgWeakData(0, 5, -2, 9, 1)).toBe(1);
+  });
+
+  it('retains JavaScript numeric coercion for values supplied by legacy formulas', () => {
+    const functions = createLegacyFormulaFunctions();
+    expect(functions.avgWeakData(1, '2' as unknown as number, '3' as unknown as number)).toBe(2);
+    expect(functions.avgWeakData('1' as unknown as number, 2, 3)).toBe(2);
+  });
+
+  it('propagates NaN from a selected value exactly as the archived arithmetic does', () => {
+    const functions = createLegacyFormulaFunctions();
+    expect(Number.isNaN(functions.avgWeakData(0, Number.NaN, 1))).toBe(true);
+  });
+\n});
