@@ -128,10 +128,10 @@
                   <span>{{ savedFile['name'] || savedFile['fileUniqueId'] }}</span>
                   <small>{{ savedFile['humanSize'] || savedFile['size'] }}</small>
                   @if (voicePlaybackUrl(savedFile); as playbackUrl) {
-                    <audio class="retail-voice-player" controls preload="none" [src]="playbackUrl"
-                      [attr.aria-label]="('Play recording' | translate) + ': ' + (savedFile['name'] || '')"></audio>
+                    <audio controls preload="none" style="display: block; width: 100%; min-width: 0" [src]="playbackUrl"
+                      aria-label="Play recording"></audio>
                   } @else {
-                    <small class="retail-voice-unavailable">{{ 'AudioPlaybackUnavailable' | translate }}</small>
+                    <small>Audio playback unavailable</small>
                   }
                   @if (voiceFileUniqueId(savedFile)) {
                     <button type="button" [disabled]="disabled()" (click)="removeSavedVoiceFile(row.node.questionId, voiceFileUniqueId(savedFile))">{{ 'Remove' | translate }}</button>

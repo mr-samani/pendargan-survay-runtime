@@ -2,10 +2,28 @@
 export function getVoicePlaybackUrl(file: Readonly<Record<string, unknown>>): string | null {
   const candidate = file['addressUrl'] ?? file['address'];
   if (typeof candidate !== 'string') return null;
+
   const url = candidate.trim();
-  if (!url || /^(?:javascript|data|vbscript):/i.test(url) || url.startsWith('\\\\')) return null;
-  // Absolute HTTP(S) URLs and ordinary relative API paths are supported.
-  if (/^https?:\\/\\//i.test(url)) return url;
-  if (/^[a-z][a-z\\d+.-]*:/i.test(url) || url.startsWith('//')) return null;
+  if (!url || url.includes('\\') || url.startsWith('//') ||
+      Array.from(url).some(character => {
+        const code = character.charCodeAt(0);
+        return code < 32 || code === 127;
+      })) return null;
+
+  const lowerCaseUrl = url.toLowerCase();
+  if (lowerCaseUrl.startsWith('https://') || lowerCaseUrl.startsWith('http://')) {
+    try {
+      const parsed = new URL(url);
+      return parsed.hostname ? url : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // Relative API paths are valid; reject every other explicit URL scheme.
+  const schemeSeparator = url.indexOf(':');
+  const pathSeparator = url.search(/[/?#]/);
+  if (schemeSeparator >= 0 && (pathSeparator < 0 || schemeSeparator < pathSeparator)) return null;
+
   return url;
 }

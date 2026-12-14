@@ -175,5 +175,3 @@
 .retail-voice-controls, .retail-voice-upload { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
 .retail-voice-upload { padding-block: .4rem; border-top: 1px solid var(--divider-color, #e2e8f0); }
 .retail-voice-upload > span { flex: 1; overflow-wrap: anywhere; }
-.retail-voice-player { flex: 1 1 100%; width: min(100%, 28rem); min-width: 0; }
-.retail-voice-unavailable { color: var(--muted-color, #64748b); }
