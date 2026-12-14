@@ -5,6 +5,7 @@ import {
   type MediaRecorderFactory,
   type MediaRecorderLike,
   type MediaStreamLike,
+  type VoiceRecordingSnapshot,
 } from './browser-voice-recorder';
 import {
   FileUploadRuntime,
