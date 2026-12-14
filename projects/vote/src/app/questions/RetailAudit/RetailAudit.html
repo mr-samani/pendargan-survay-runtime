@@ -127,8 +127,8 @@
                 <div class="retail-voice-upload retail-voice-saved">
                   <span>{{ savedFile['name'] || savedFile['fileUniqueId'] }}</span>
                   <small>{{ savedFile['humanSize'] || savedFile['size'] }}</small>
-                  @if (savedFile['fileUniqueId']) {
-                    <button type="button" [disabled]="disabled()" (click)="removeSavedVoiceFile(row.node.questionId, savedFile['fileUniqueId']!.toString())">{{ 'Remove' | translate }}</button>
+                  @if (voiceFileUniqueId(savedFile)) {
+                    <button type="button" [disabled]="disabled()" (click)="removeSavedVoiceFile(row.node.questionId, voiceFileUniqueId(savedFile))">{{ 'Remove' | translate }}</button>
                   }
                 </div>
               }
