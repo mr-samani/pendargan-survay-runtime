@@ -169,3 +169,9 @@
 .dynamic-answer-suggestions button:disabled { opacity: .55; cursor: not-allowed; }
 .dynamic-answer-selected { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--primary-color, #0078d4); border-radius: 8px; }
 .dynamic-answer-selected button { min-width: 2rem; }
+
+
+.retail-voice-record { display: grid; gap: .5rem; padding: .65rem; border: 1px solid var(--input-border, #cbd5e1); border-radius: 8px; }
+.retail-voice-controls, .retail-voice-upload { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.retail-voice-upload { padding-block: .4rem; border-top: 1px solid var(--divider-color, #e2e8f0); }
+.retail-voice-upload > span { flex: 1; overflow-wrap: anywhere; }

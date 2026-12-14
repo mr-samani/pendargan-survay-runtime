@@ -87,6 +87,46 @@
                 </div>
               }
             </div>
+          } @else if (isVoiceRecord(row.node)) {
+            @let recording = voiceRecordingState(row.node);
+            <div class="retail-voice-record" [attr.data-status]="recording?.status ?? 'idle'">
+              <div class="retail-voice-controls">
+                @if (recording?.status === 'recording' || recording?.status === 'requesting-permission') {
+                  <span role="status">{{ recording?.status === 'recording' ? 'Recording…' : 'Requesting microphone permission…' }}</span>
+                  <button type="button" [disabled]="disabled()" (click)="stopVoiceRecording(row.node.questionId)">{{ 'Stop' | translate }}</button>
+                  <button type="button" [disabled]="disabled()" (click)="cancelVoiceRecording(row.node.questionId)">{{ 'Cancel' | translate }}</button>
+                } @else {
+                  <button type="button" [disabled]="disabled() || !fileUploadScopeAvailable()" (click)="startVoiceRecording(row.node.questionId)">
+                    {{ recording?.status === 'recorded' ? 'Record again' : 'Start recording' }}
+                  </button>
+                }
+                @if (recording?.durationMs) {
+                  <small>{{ recording!.durationMs / 1000 | number:'1.0-1' }}s</small>
+                }
+              </div>
+              @if (recording?.status === 'error') {
+                <small class="error" role="alert">{{ 'Microphone recording failed. Check browser permissions.' | translate }}</small>
+              }
+              @for (upload of voiceStates(row.node); track upload.uploadId) {
+                <div class="retail-voice-upload" [attr.data-status]="upload.status">
+                  <span>{{ upload.fileName }}</span>
+                  <progress max="100" [value]="upload.progress"></progress>
+                  <small>{{ upload.status }} · {{ upload.progress | number:'1.0-0' }}%</small>
+                  @if (upload.status === 'failed') {
+                    <button type="button" [disabled]="disabled()" (click)="retryVoiceUpload(row.node.questionId, upload.uploadId)">{{ 'Retry' | translate }}</button>
+                  }
+                  @if (upload.status === 'uploading' || upload.status === 'retrying') {
+                    <button type="button" [disabled]="disabled()" (click)="cancelVoiceUpload(row.node.questionId, upload.uploadId)">{{ 'Cancel' | translate }}</button>
+                  }
+                  @if (upload.status === 'succeeded' || upload.status === 'failed' || upload.status === 'cancelled') {
+                    <button type="button" [disabled]="disabled()" (click)="removeVoiceUpload(row.node.questionId, upload.uploadId)">{{ 'Remove' | translate }}</button>
+                  }
+                </div>
+              }
+              @if (voiceSavedFileCount(row.node) > 0) {
+                <small>{{ voiceSavedFileCount(row.node) }} saved recording(s)</small>
+              }
+            </div>
           } @else if (isMatrix(row.node)) {
             <div class="retail-matrix-scroll">
               @if (row.node.matrixParts === 2) {
