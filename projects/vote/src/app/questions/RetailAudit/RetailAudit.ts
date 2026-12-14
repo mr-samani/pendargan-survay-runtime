@@ -13,6 +13,7 @@ import { RetailAuditFileUploadScope } from '../../runtime/file-transfer/retail-a
 import { RetailAuditVoiceUploadScope, isVoiceQuestionReadyForSave } from '../../runtime/file-transfer/retail-audit-voice-upload-scope';
 import type { FileUploadState, FileUploadToken } from '../../runtime/file-transfer/file-upload-runtime';
 import type { VoiceRecordingSnapshot } from '../../runtime/file-transfer/browser-voice-recorder';
+import { getVoicePlaybackUrl } from '../../runtime/file-transfer/voice-file-playback';
 import { DynamicDataHttpLoader, type DynamicDataOption } from '../../runtime/data/dynamic-data-http-loader';
 import { DynamicDataRendererController, type DynamicDataRendererSnapshot } from '../../runtime/data/dynamic-data-renderer-controller';
 import type { DynamicSkuItemState, RetailAuditItemState } from '../../runtime/data/dynamic-data-question-runtime';
@@ -232,6 +233,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   voiceFileUniqueId(file: Readonly<Record<string, unknown>>): string {
     return typeof file['fileUniqueId'] === 'string' ? file['fileUniqueId'] : '';
   }
+  voicePlaybackUrl(file: Readonly<Record<string, unknown>>): string | null { return getVoicePlaybackUrl(file); }
   removeSavedVoiceFile(questionId: string, fileUniqueId: string): void {
     if (this.disabled() || !fileUniqueId) return;
     const node = this.editorRows().find(row => row.node.questionId === questionId)?.node;

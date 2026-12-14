@@ -187,14 +187,33 @@ export class BrowserVoiceRecorder {
   }
 }
 
-/** Matches the archived SaveVoteService filename convention for voice TUS uploads. */
+/** Creates a legacy-named VoiceRecord upload without falsifying its media container. */
 export function createLegacyVoiceUploadFile(blob: Blob, pollUniqueId: string): File {
   if (!pollUniqueId.trim()) throw new Error('pollUniqueId is required to name a voice recording.');
-  // The archived VoiceRecord host always submitted the .ogg filename with
-  // audio/ogg MIME metadata, regardless of the browser recorder's source MIME.
-  return new File([blob], 'recorded_voice_' + pollUniqueId + '.ogg', {
-    type: 'audio/ogg',
+  const mimeType = normalizeRecordedAudioMimeType(blob.type);
+  const extension = recordedAudioExtension(mimeType);
+  return new File([blob], 'recorded_voice_' + pollUniqueId + '.' + extension, {
+    type: mimeType,
   });
+}
+
+/** Keeps the actual MediaRecorder container in the File metadata sent to TUS. */
+export function normalizeRecordedAudioMimeType(mimeType: string): string {
+  const normalized = mimeType.split(';', 1)[0].trim().toLowerCase();
+  if (normalized === 'audio/webm' || normalized === 'audio/ogg' || normalized === 'audio/mp4' || normalized === 'audio/wav') {
+    return normalized;
+  }
+  throw new Error('The recorded audio MIME type is not supported for upload: ' + (mimeType || '(empty)'));
+}
+
+function recordedAudioExtension(mimeType: string): string {
+  switch (mimeType) {
+    case 'audio/webm': return 'webm';
+    case 'audio/ogg': return 'ogg';
+    case 'audio/mp4': return 'm4a';
+    case 'audio/wav': return 'wav';
+    default: throw new Error('No file extension is registered for ' + mimeType + '.');
+  }
 }
 
 /** Adds a captured recording to the same upload queue used by ordinary file answers. */
