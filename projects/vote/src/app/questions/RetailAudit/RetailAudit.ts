@@ -10,7 +10,9 @@ import type { AnswerValue } from '../../runtime/state/answer-state.types';
 import type { SurveyDefinition, SurveyQuestionDefinition } from '../../runtime/definition/definition.types';
 import { SurveyFileTransferHost, type SurveyFileTransferSession } from '../../runtime/file-transfer/survey-file-transfer-host';
 import { RetailAuditFileUploadScope } from '../../runtime/file-transfer/retail-audit-file-upload-scope';
-import type { FileUploadState } from '../../runtime/file-transfer/file-upload-runtime';
+import { RetailAuditVoiceUploadScope } from '../../runtime/file-transfer/retail-audit-voice-upload-scope';
+import type { FileUploadState, FileUploadToken } from '../../runtime/file-transfer/file-upload-runtime';
+import type { VoiceRecordingSnapshot } from '../../runtime/file-transfer/browser-voice-recorder';
 import { DynamicDataHttpLoader, type DynamicDataOption } from '../../runtime/data/dynamic-data-http-loader';
 import { DynamicDataRendererController, type DynamicDataRendererSnapshot } from '../../runtime/data/dynamic-data-renderer-controller';
 import type { DynamicSkuItemState, RetailAuditItemState } from '../../runtime/data/dynamic-data-question-runtime';
@@ -48,6 +50,8 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   private readonly fileTransferHost = inject(SurveyFileTransferHost);
   private fileTransferSession?: SurveyFileTransferSession;
   private fileUploadScope?: RetailAuditFileUploadScope;
+  private readonly voiceUploadScopes = new Map<string, RetailAuditVoiceUploadScope>();
+  private readonly voiceRecordingSubscriptions = new Map<string, () => void>();
   private fileUploadSubscription?: () => void;
   private fileUploadInitialization = 0;
   private readonly injector = inject(Injector);
@@ -87,6 +91,8 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   readonly locationBusyIds = signal<ReadonlySet<string>>(new Set());
   readonly fileUploadStates = signal<Readonly<Record<string, readonly FileUploadState[]>>>({});
   readonly fileUploadError = signal<string | null>(null);
+  readonly voiceRecordingStates = signal<Readonly<Record<string, VoiceRecordingSnapshot>>>({});
+  readonly voiceUploadStates = signal<Readonly<Record<string, readonly FileUploadState[]>>>({});
 
   readonly editorRows = computed(() => flattenRetailAuditChildRows(this.editorDraft() ?? []));
   readonly editorCanSave = computed(() => isRetailAuditChildTreeStructurallyValid(this.editorDraft() ?? []) &&
@@ -211,6 +217,53 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     this.locationRequestTokens.clear();
   }
   isFileUpload(node: RetailAuditChildNode): boolean { return node.questionType === FormQuestionTypesEnum.FileUpload; }
+  isVoiceRecord(node: RetailAuditChildNode): boolean { return node.questionType === FormQuestionTypesEnum.VoiceRecord; }
+  voiceRecordingState(node: RetailAuditChildNode): VoiceRecordingSnapshot | undefined { return this.voiceRecordingStates()[node.questionId]; }
+  voiceStates(node: RetailAuditChildNode): readonly FileUploadState[] { return this.voiceUploadStates()[node.questionId] ?? []; }
+  async startVoiceRecording(questionId: string): Promise<void> {
+    if (this.disabled()) return;
+    const scope = this.voiceUploadScopes.get(questionId);
+    if (!scope) { this.fileUploadError.set('Voice recording is not initialized for this question.'); return; }
+    const started = await scope.startRecording();
+    if (!started) this.fileUploadError.set('Microphone access was denied or recording is not supported.');
+    else this.fileUploadError.set(null);
+    this.refreshVoiceStates();
+  }
+  async stopVoiceRecording(questionId: string): Promise<void> {
+    if (this.disabled()) return;
+    const scope = this.voiceUploadScopes.get(questionId);
+    const node = this.editorRows().find(row => row.node.questionId === questionId)?.node;
+    if (!scope || !node) return;
+    try {
+      const model = this.findChildQuestion(node);
+      const raw = model as unknown as Record<string, unknown> | undefined;
+      const tokens = raw?.['formQuestionFileUploadTokenDtos'];
+      const tokenValue = Array.isArray(tokens) ? tokens[0] : undefined;
+      const uniqueId = tokenValue && typeof tokenValue === 'object' ? (tokenValue as Record<string, unknown>)['uniqueId'] : undefined;
+      const token: FileUploadToken | undefined = typeof uniqueId === 'string' && uniqueId ? { uniqueId } : undefined;
+      await scope.stopAndUpload('recorded-voice', token);
+      this.fileUploadError.set(null);
+    } catch (error) {
+      this.fileUploadError.set(error instanceof Error ? error.message : 'The voice recording could not be uploaded.');
+    }
+    this.refreshVoiceStates();
+  }
+  cancelVoiceRecording(questionId: string): void {
+    this.voiceUploadScopes.get(questionId)?.cancelRecording();
+    this.refreshVoiceStates();
+  }
+  retryVoiceUpload(questionId: string, uploadId: string): void {
+    this.voiceUploadScopes.get(questionId)?.retry(uploadId);
+    this.refreshVoiceStates();
+  }
+  cancelVoiceUpload(questionId: string, uploadId: string): void {
+    this.voiceUploadScopes.get(questionId)?.cancelUpload(uploadId);
+    this.refreshVoiceStates();
+  }
+  removeVoiceUpload(questionId: string, uploadId: string): void {
+    this.voiceUploadScopes.get(questionId)?.removeUpload(uploadId);
+    this.refreshVoiceStates();
+  }
   fileUploadScopeAvailable(): boolean { return !!this.fileUploadScope; }
   fileUniqueId(file: Readonly<Record<string, unknown>>): string { return typeof file['fileUniqueId'] === 'string' ? file['fileUniqueId'] : ''; }
   fileAnswerFiles(node: RetailAuditChildNode): readonly Record<string, unknown>[] {
@@ -235,8 +288,10 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     this.updateDraft(questionId, next as AnswerValue, []);
   }
   private async initializeFileUploads(nodes: readonly RetailAuditChildNode[]): Promise<void> {
-    const questions = flattenRetailAuditChildRows(nodes).map(row => row.node).filter(node => this.isFileUpload(node));
-    if (!questions.length) return;
+    const childNodes = flattenRetailAuditChildRows(nodes).map(row => row.node);
+    const questions = childNodes.filter(node => this.isFileUpload(node));
+    const voiceQuestions = childNodes.filter(node => this.isVoiceRecord(node));
+    if (!questions.length && !voiceQuestions.length) return;
     if (!this.fileTransferHost.isAvailable) { this.fileUploadError.set('File upload is not configured for this form.'); return; }
     const initialization = ++this.fileUploadInitialization; const editor = this.activeEditor(); if (!editor) return;
     try {
@@ -250,8 +305,28 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
       this.fileTransferSession = session;
       this.fileUploadScope = new RetailAuditFileUploadScope(session.coordinator, editor.itemId, (questionId, answer) => this.updateDraft(questionId, answer as unknown as AnswerValue, []));
       for (const node of questions) this.fileUploadScope.setInitialAnswer(node.questionId, node.answer);
-      this.fileUploadSubscription = session.runtime.subscribe(() => this.refreshFileUploadStates());
-      this.refreshFileUploadStates(); this.fileUploadError.set(null);
+      for (const node of voiceQuestions) {
+        const voiceScope = new RetailAuditVoiceUploadScope(
+          session.coordinator,
+          this.fileTransferHost.createBrowserVoiceRecorder(),
+          editor.itemId + ':' + node.questionId,
+          reference => this.updateDraft(node.questionId, { files: reference ? [reference] : [] } as unknown as AnswerValue, []),
+        );
+        this.voiceUploadScopes.set(node.questionId, voiceScope);
+        this.voiceRecordingSubscriptions.set(node.questionId, voiceScope.subscribeRecording(state => {
+          this.voiceRecordingStates.update(current => Object.freeze({ ...current, [node.questionId]: state }));
+        }));
+        const existing = node.answer && typeof node.answer === 'object' && !Array.isArray(node.answer)
+          ? (node.answer as Record<string, unknown>)['files'] : undefined;
+        if (Array.isArray(existing)) {
+          this.voiceRecordingStates.update(current => Object.freeze({ ...current, [node.questionId]: voiceScope.getRecordingState() }));
+        }
+      }
+      this.fileUploadSubscription = session.runtime.subscribe(() => {
+        this.refreshFileUploadStates();
+        this.refreshVoiceStates();
+      });
+      this.refreshFileUploadStates(); this.refreshVoiceStates(); this.fileUploadError.set(null);
     } catch (error) { if (initialization === this.fileUploadInitialization) this.fileUploadError.set(error instanceof Error ? error.message : 'File upload could not be initialized.'); }
   }
   private refreshFileUploadStates(): void {
@@ -260,8 +335,24 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     for (const row of this.editorRows()) if (this.isFileUpload(row.node)) states[row.node.questionId] = scope.getUploadStates(row.node.questionId);
     this.fileUploadStates.set(Object.freeze(states));
   }
+  private refreshVoiceStates(): void {
+    const recording: Record<string, VoiceRecordingSnapshot> = {};
+    const uploads: Record<string, readonly FileUploadState[]> = {};
+    for (const [questionId, scope] of this.voiceUploadScopes) {
+      recording[questionId] = scope.getRecordingState();
+      uploads[questionId] = scope.getUploadStates();
+    }
+    this.voiceRecordingStates.set(Object.freeze(recording));
+    this.voiceUploadStates.set(Object.freeze(uploads));
+  }
   private disposeFileUploads(): void {
     this.fileUploadInitialization++; this.fileUploadSubscription?.(); this.fileUploadSubscription = undefined;
+    for (const unsubscribe of this.voiceRecordingSubscriptions.values()) unsubscribe();
+    this.voiceRecordingSubscriptions.clear();
+    for (const scope of this.voiceUploadScopes.values()) scope.dispose();
+    this.voiceUploadScopes.clear();
+    this.voiceRecordingStates.set({});
+    this.voiceUploadStates.set({});
     this.fileUploadScope?.dispose(); this.fileUploadScope = undefined; this.fileTransferSession?.coordinator.dispose(); this.fileTransferSession = undefined;
     this.fileUploadStates.set({}); this.fileUploadError.set(null);
   }
@@ -298,6 +389,12 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     const uploadIssues = this.fileUploadScope?.getSubmissionIssues() ?? [];
     if (uploadIssues.length > 0) {
       this.fileUploadError.set('Wait for file uploads to finish or remove incomplete uploads.');
+      return;
+    }
+    try {
+      for (const scope of this.voiceUploadScopes.values()) scope.assertReadyForSubmission();
+    } catch (error) {
+      this.fileUploadError.set(error instanceof Error ? error.message : 'Voice uploads are not ready.');
       return;
     }
     const current = this.snapshot()?.selectedRetailAuditItems.find((item) =>
