@@ -97,7 +97,11 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   readonly editorRows = computed(() => flattenRetailAuditChildRows(this.editorDraft() ?? []));
   readonly editorCanSave = computed(() => isRetailAuditChildTreeStructurallyValid(this.editorDraft() ?? []) &&
     this.editorRows().every((row) => isRetailAuditChildEditorSupported(row.node)) &&
-    !this.editorFormulaProjection()?.diagnostics?.some(item => item.severity === 'error') && Object.values(this.fileUploadStates()).every(states => states.every(state => state.status === 'succeeded')));
+    !this.editorFormulaProjection()?.diagnostics?.some(item => item.severity === 'error') &&
+    Object.values(this.fileUploadStates()).every(states => states.every(state => state.status === 'succeeded')) &&
+    Object.values(this.voiceUploadStates()).every(states => states.every(state => state.status === 'succeeded')) &&
+    Object.values(this.voiceRecordingStates()).every(state =>
+      state.status !== 'requesting-permission' && state.status !== 'recording' && state.status !== 'stopping'));
   readonly formQuestionTypes = FormQuestionTypesEnum;
 
   private readonly filterEffect = effect(() => {
