@@ -46,7 +46,9 @@ export function restoreRetailAuditAnswer(
     for (const savedChild of (page.sectionQuestionAnswerDetail ?? []).filter((item) =>
       item.questionType !== FormQuestionTypesEnum.RetailAudit)) {
       const childQuestion = definition.questions.find((item) =>
-        item.sourceId === savedChild.uniqueId || item.uniqueIdPerForm === savedChild.uniqueId);
+        item.id === savedChild.uniqueId ||
+        item.sourceId === savedChild.uniqueId ||
+        item.uniqueIdPerForm === savedChild.uniqueId);
       if (!childQuestion) {
         diagnostics.push({
           code: 'RESTORE_RETAIL_CHILD_NOT_IN_DEFINITION',
