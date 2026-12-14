@@ -107,7 +107,7 @@ describe('RetailAuditVoiceUploadScope', () => {
 
     await scope.startRecording();
     const upload = await scope.stopAndUpload();
-    expect(() => scope.getSubmissionReference()).toThrow(/must succeed or be removed/);
+    expect(() => scope.getSubmissionReference()).toThrow(/finish successfully or be removed/);
     expect(scope.getSubmissionIssues()).toHaveLength(1);
     expect(() => scope.assertReadyForSubmission()).toThrow(/must finish successfully/);
 
