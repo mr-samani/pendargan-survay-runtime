@@ -80,6 +80,25 @@ describe('RetailAuditFileUploadScope', () => {
     coordinator.dispose();
   });
 
+  it('blocks product submission until every selected upload succeeds or is removed', () => {
+    const { coordinator, transport } = setup();
+    const scope = new RetailAuditFileUploadScope(coordinator, 'product-1', vi.fn());
+    const upload = scope.upload('file-question', new File(['first'], 'first.pdf'));
+
+    expect(scope.getSubmissionIssues()).toHaveLength(1);
+    expect(() => scope.assertReadyForSubmission()).toThrow(/must finish successfully or be removed/);
+
+    transport.calls[0].callbacks.onSuccess({ fileid: '11', fileidunique: 'file-first' });
+    expect(scope.getSubmissionIssues()).toHaveLength(0);
+    expect(() => scope.assertReadyForSubmission()).not.toThrow();
+
+    expect(scope.remove(upload.uploadId)).toBe(true);
+    expect(() => scope.assertReadyForSubmission()).not.toThrow();
+
+    scope.dispose();
+    coordinator.dispose();
+  });
+
   it('does not allow one product scope to cancel or remove another product upload', () => {
     const { coordinator } = setup();
     const first = new RetailAuditFileUploadScope(coordinator, 'product-1', vi.fn());
