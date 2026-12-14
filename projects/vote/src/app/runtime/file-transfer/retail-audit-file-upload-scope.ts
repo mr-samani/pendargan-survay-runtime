@@ -5,6 +5,7 @@ import {
 } from './file-upload-answer.adapter';
 import {
   SurveyFileUploadCoordinator,
+  FileUploadSubmissionBlockedError,
   type FileUploadSubmissionIssue,
 } from './survey-file-upload-coordinator';
 import type { FileUploadState } from './file-upload-runtime';
@@ -97,6 +98,12 @@ export class RetailAuditFileUploadScope {
       }
     }
     return Object.freeze(this.coordinator.getSubmissionIssues().filter(issue => ownedIds.has(issue.uploadId)));
+  }
+
+  /** Fail closed when this product still has a selected upload in progress or failed. */
+  assertReadyForSubmission(): void {
+    const issues = this.getSubmissionIssues();
+    if (issues.length > 0) throw new FileUploadSubmissionBlockedError(issues);
   }
 
   dispose(): void {
