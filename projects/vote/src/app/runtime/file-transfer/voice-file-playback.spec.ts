@@ -40,7 +40,7 @@ describe('getVoicePlaybackUrl', () => {
     expect(getVoicePlaybackUrl({ addressUrl: 'blob:https://example.test/id' })).toBeNull();
     expect(getVoicePlaybackUrl({ addressUrl: '//external.example.test/file' })).toBeNull();
     expect(getVoicePlaybackUrl({ addressUrl: 'https://' })).toBeNull();
-    expect(getVoicePlaybackUrl({ addressUrl: '\\external.example.test\voice.ogg' })).toBeNull();
+    expect(getVoicePlaybackUrl({ addressUrl: '\\external.example.test\\voice.ogg' })).toBeNull();
     expect(getVoicePlaybackUrl({ addressUrl: '\\\\external.example.test\\voice.ogg' })).toBeNull();
   });
 });
