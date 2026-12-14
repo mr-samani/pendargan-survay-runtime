@@ -136,3 +136,12 @@ export class RetailAuditVoiceUploadScope {
     if (this.disposed) throw new Error('The RetailAudit voice upload scope has been disposed.');
   }
 }
+
+/** Pure readiness projection used by the RetailAudit save button and tested independently. */
+export function isVoiceQuestionReadyForSave(
+  recording: VoiceRecordingSnapshot | undefined,
+  uploads: readonly FileUploadState[],
+): boolean {
+  if (recording && ['requesting-permission', 'recording', 'stopping'].includes(recording.status)) return false;
+  return uploads.every(upload => upload.status === 'succeeded');
+}
