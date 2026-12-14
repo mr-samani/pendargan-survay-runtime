@@ -161,4 +161,21 @@ describe('RetailAuditVoiceUploadScope', () => {
     second.dispose();
     coordinator.dispose();
   });
+
+  it('keeps RetailAudit save disabled while voice recording or upload is unfinished', async () => {
+    const { isVoiceQuestionReadyForSave } = await import('./retail-audit-voice-upload-scope');
+    const ready = (status: string, uploads: Array<{ status: string }> = []) =>
+      isVoiceQuestionReadyForSave({ status, durationMs: 0 } as never, uploads as never);
+
+    expect(ready('idle')).toBe(true);
+    expect(ready('recorded')).toBe(true);
+    expect(ready('requesting-permission')).toBe(false);
+    expect(ready('recording')).toBe(false);
+    expect(ready('stopping')).toBe(false);
+    expect(ready('idle', [{ status: 'uploading' }])).toBe(false);
+    expect(ready('idle', [{ status: 'retrying' }])).toBe(false);
+    expect(ready('idle', [{ status: 'failed' }])).toBe(false);
+    expect(ready('idle', [{ status: 'cancelled' }])).toBe(false);
+    expect(ready('idle', [{ status: 'succeeded' }])).toBe(true);
+  });
 });
