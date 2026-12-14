@@ -4,7 +4,11 @@ export function getVoicePlaybackUrl(file: Readonly<Record<string, unknown>>): st
   if (typeof candidate !== 'string') return null;
 
   const url = candidate.trim();
-  if (!url || /[\\\\\u0000-\u001f\u007f]/.test(url) || url.startsWith('//')) return null;
+  if (!url || url.includes('\\') || url.startsWith('//') ||
+      Array.from(url).some(character => {
+        const code = character.charCodeAt(0);
+        return code < 32 || code === 127;
+      })) return null;
 
   const lowerCaseUrl = url.toLowerCase();
   if (lowerCaseUrl.startsWith('https://') || lowerCaseUrl.startsWith('http://')) {
