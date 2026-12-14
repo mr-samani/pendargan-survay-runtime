@@ -231,6 +231,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     const node = this.editorRows().find(row => row.node.questionId === questionId)?.node;
     if (!node || !Array.isArray(node.answer)) return;
     const next = node.answer.filter(item => !item || typeof item !== 'object' || Array.isArray(item) || (item as Record<string, unknown>)['fileUniqueId'] !== fileUniqueId);
+    this.fileUploadScope?.setAnswer(questionId, next as AnswerValue);
     this.updateDraft(questionId, next as AnswerValue, []);
   }
   private async initializeFileUploads(nodes: readonly RetailAuditChildNode[]): Promise<void> {
