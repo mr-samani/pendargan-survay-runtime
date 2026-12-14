@@ -34,6 +34,11 @@ export class RetailAuditVoiceUploadScope {
     return this.recorder.getState();
   }
 
+  subscribeRecording(listener: (state: VoiceRecordingSnapshot) => void): () => void {
+    this.assertActive();
+    return this.recorder.subscribe(listener);
+  }
+
   getUploadStates(): readonly FileUploadState[] {
     this.assertActive();
     return this.coordinator.getVoiceStates(this.productInstanceId);
