@@ -165,6 +165,20 @@ describe('serializeQuestionAnswer', () => {
     }
   });
 
+
+  it('requires VoiceRecord answers to use the restored file-array contract', () => {
+    const restoredShape = [{ fileId: 9, fileUniqueId: 'voice-guid' }];
+    expect(serializeQuestionAnswer(
+      question(FormQuestionTypesEnum.VoiceRecord),
+      answer(restoredShape),
+    )[0].files?.[0]).toMatchObject({ fileId: 9, fileUniqueId: 'voice-guid', order: 0 });
+
+    expect(() => serializeQuestionAnswer(
+      question(FormQuestionTypesEnum.VoiceRecord),
+      answer({ files: restoredShape }),
+    )).toThrowError(QuestionAnswerSerializationError);
+  });
+
   it('serializes Captcha and Payment validation fields', () => {
     const captcha = serializeQuestionAnswer(
       question(FormQuestionTypesEnum.Captcha),

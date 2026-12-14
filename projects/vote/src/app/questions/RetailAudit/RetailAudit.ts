@@ -10,7 +10,7 @@ import type { AnswerValue } from '../../runtime/state/answer-state.types';
 import type { SurveyDefinition, SurveyQuestionDefinition } from '../../runtime/definition/definition.types';
 import { SurveyFileTransferHost, type SurveyFileTransferSession } from '../../runtime/file-transfer/survey-file-transfer-host';
 import { RetailAuditFileUploadScope } from '../../runtime/file-transfer/retail-audit-file-upload-scope';
-import { RetailAuditVoiceUploadScope } from '../../runtime/file-transfer/retail-audit-voice-upload-scope';
+import { RetailAuditVoiceUploadScope, isVoiceQuestionReadyForSave } from '../../runtime/file-transfer/retail-audit-voice-upload-scope';
 import type { FileUploadState, FileUploadToken } from '../../runtime/file-transfer/file-upload-runtime';
 import type { VoiceRecordingSnapshot } from '../../runtime/file-transfer/browser-voice-recorder';
 import { DynamicDataHttpLoader, type DynamicDataOption } from '../../runtime/data/dynamic-data-http-loader';
@@ -97,7 +97,10 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   readonly editorRows = computed(() => flattenRetailAuditChildRows(this.editorDraft() ?? []));
   readonly editorCanSave = computed(() => isRetailAuditChildTreeStructurallyValid(this.editorDraft() ?? []) &&
     this.editorRows().every((row) => isRetailAuditChildEditorSupported(row.node)) &&
-    !this.editorFormulaProjection()?.diagnostics?.some(item => item.severity === 'error') && Object.values(this.fileUploadStates()).every(states => states.every(state => state.status === 'succeeded')));
+    !this.editorFormulaProjection()?.diagnostics?.some(item => item.severity === 'error') &&
+    Object.values(this.fileUploadStates()).every(states => states.every(state => state.status === 'succeeded')) &&
+    Object.entries(this.voiceUploadStates()).every(([questionId, states]) =>
+      isVoiceQuestionReadyForSave(this.voiceRecordingStates()[questionId], states)));
   readonly formQuestionTypes = FormQuestionTypesEnum;
 
   private readonly filterEffect = effect(() => {
@@ -220,11 +223,26 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   isVoiceRecord(node: RetailAuditChildNode): boolean { return node.questionType === FormQuestionTypesEnum.VoiceRecord; }
   voiceRecordingState(node: RetailAuditChildNode): VoiceRecordingSnapshot | undefined { return this.voiceRecordingStates()[node.questionId]; }
   voiceStates(node: RetailAuditChildNode): readonly FileUploadState[] { return this.voiceUploadStates()[node.questionId] ?? []; }
-  voiceSavedFileCount(node: RetailAuditChildNode): number {
-    const answer = node.answer;
-    if (!answer || typeof answer !== 'object' || Array.isArray(answer)) return 0;
-    const files = (answer as Record<string, unknown>)['files'];
-    return Array.isArray(files) ? files.length : 0;
+  voiceSavedFiles(node: RetailAuditChildNode): readonly Record<string, unknown>[] {
+    return Array.isArray(node.answer)
+      ? node.answer.filter((item): item is Record<string, unknown> =>
+          !!item && typeof item === 'object' && !Array.isArray(item))
+      : [];
+  }
+  voiceFileUniqueId(file: Readonly<Record<string, unknown>>): string {
+    return typeof file['fileUniqueId'] === 'string' ? file['fileUniqueId'] : '';
+  }
+  removeSavedVoiceFile(questionId: string, fileUniqueId: string): void {
+    if (this.disabled() || !fileUniqueId) return;
+    const node = this.editorRows().find(row => row.node.questionId === questionId)?.node;
+    if (!node || !Array.isArray(node.answer)) return;
+    const next = node.answer.filter(item =>
+      !item || typeof item !== 'object' || Array.isArray(item) ||
+      (item as Record<string, unknown>)['fileUniqueId'] !== fileUniqueId);
+    const activeUpload = this.voiceUploadScopes.get(questionId)?.getUploadStates()
+      .find(state => state.result?.fileUniqueId === fileUniqueId);
+    if (activeUpload) this.voiceUploadScopes.get(questionId)?.removeUpload(activeUpload.uploadId);
+    this.updateDraft(questionId, next as AnswerValue, []);
   }
   async startVoiceRecording(questionId: string): Promise<void> {
     if (this.disabled()) return;
@@ -316,17 +334,12 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
           session.coordinator,
           this.fileTransferHost.createBrowserVoiceRecorder(),
           editor.itemId + ':' + node.questionId,
-          reference => this.updateDraft(node.questionId, { files: reference ? [reference] : [] } as unknown as AnswerValue, []),
+          reference => this.updateDraft(node.questionId, (reference ? [reference] : []) as unknown as AnswerValue, []),
         );
         this.voiceUploadScopes.set(node.questionId, voiceScope);
         this.voiceRecordingSubscriptions.set(node.questionId, voiceScope.subscribeRecording(state => {
           this.voiceRecordingStates.update(current => Object.freeze({ ...current, [node.questionId]: state }));
         }));
-        const existing = node.answer && typeof node.answer === 'object' && !Array.isArray(node.answer)
-          ? (node.answer as Record<string, unknown>)['files'] : undefined;
-        if (Array.isArray(existing)) {
-          this.voiceRecordingStates.update(current => Object.freeze({ ...current, [node.questionId]: voiceScope.getRecordingState() }));
-        }
       }
       this.fileUploadSubscription = session.runtime.subscribe(() => {
         this.refreshFileUploadStates();
