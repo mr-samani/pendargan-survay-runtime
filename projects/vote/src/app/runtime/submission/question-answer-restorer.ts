@@ -85,8 +85,19 @@ export function restoreQuestionAnswer(
     const matrixCellValues: Record<string, AnswerValue> = {};
     const isMatrixCellType = type === FormQuestionTypesEnum.Matrix_MultiNumeric ||
       type === FormQuestionTypesEnum.Matrix_MultiShortText;
+    const restoredMatrixOptionIds = new Set<string>();
     for (const row of rows) {
       const optionId = row.questionOptionUniqueId ?? '';
+      if (isMatrixCellType && restoredMatrixOptionIds.has(optionId)) {
+        diagnostics.push({
+          code: 'RESTORE_MATRIX_CELL_DUPLICATE',
+          severity: 'error',
+          path: question.id + '.' + optionId,
+          message: 'The saved matrix answer contains more than one row for the same option.',
+        });
+        continue;
+      }
+      if (isMatrixCellType) restoredMatrixOptionIds.add(optionId);
       const option = byBackendId.get(optionId);
       if (!option) {
         diagnostics.push({
