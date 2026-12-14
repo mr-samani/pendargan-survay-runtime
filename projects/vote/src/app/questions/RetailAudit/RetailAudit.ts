@@ -229,6 +229,9 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
           !!item && typeof item === 'object' && !Array.isArray(item))
       : [];
   }
+  voiceFileUniqueId(file: Readonly<Record<string, unknown>>): string {
+    return typeof file['fileUniqueId'] === 'string' ? file['fileUniqueId'] : '';
+  }
   removeSavedVoiceFile(questionId: string, fileUniqueId: string): void {
     if (this.disabled() || !fileUniqueId) return;
     const node = this.editorRows().find(row => row.node.questionId === questionId)?.node;
