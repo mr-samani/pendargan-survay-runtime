@@ -206,4 +206,24 @@ describe('restoreQuestionAnswer', () => {
       ]);
     }
   });
+
+  it('fails closed when the backend restores more than one value for a Matrix cell', () => {
+    const restored = restoreQuestionAnswer(
+      question(FormQuestionTypesEnum.Matrix_MultiNumeric),
+      saved([
+        { questionOptionUniqueId: 'a-db', answerDescription: '12.5' },
+        { questionOptionUniqueId: 'a-db', answerDescription: '99' },
+        { questionOptionUniqueId: 'b-db', answerDescription: '4' },
+      ]),
+    );
+
+    expect(restored.answer.value).toEqual({ a: '12.5', b: '4' });
+    expect(restored.answer.selectedOptionIds).toEqual(['a', 'b']);
+    expect(restored.diagnostics).toContainEqual(expect.objectContaining({
+      code: 'RESTORE_MATRIX_CELL_DUPLICATE',
+      severity: 'error',
+      path: 'q.a-db',
+    }));
+  });
+
 });
