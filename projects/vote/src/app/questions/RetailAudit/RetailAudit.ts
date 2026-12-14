@@ -7,6 +7,10 @@ import { QuestionSharedModule } from '../shared/shared.module';
 import { RetailAuditCaptchaChild } from './retail-audit-captcha-child';
 import type { QuestionModel } from '../models/question';
 import type { AnswerValue } from '../../runtime/state/answer-state.types';
+import type { SurveyDefinition, SurveyQuestionDefinition } from '../../runtime/definition/definition.types';
+import { SurveyFileTransferHost, type SurveyFileTransferSession } from '../../runtime/file-transfer/survey-file-transfer-host';
+import { RetailAuditFileUploadScope } from '../../runtime/file-transfer/retail-audit-file-upload-scope';
+import type { FileUploadState } from '../../runtime/file-transfer/file-upload-runtime';
 import { DynamicDataHttpLoader, type DynamicDataOption } from '../../runtime/data/dynamic-data-http-loader';
 import { DynamicDataRendererController, type DynamicDataRendererSnapshot } from '../../runtime/data/dynamic-data-renderer-controller';
 import type { DynamicSkuItemState, RetailAuditItemState } from '../../runtime/data/dynamic-data-question-runtime';
@@ -41,6 +45,11 @@ type RetailAuditQuestionModel = QuestionModel & {
 export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   private readonly loader = inject(DynamicDataHttpLoader);
   private readonly refreshCoordinator = inject(DynamicDataRefreshCoordinator);
+  private readonly fileTransferHost = inject(SurveyFileTransferHost);
+  private fileTransferSession?: SurveyFileTransferSession;
+  private fileUploadScope?: RetailAuditFileUploadScope;
+  private fileUploadSubscription?: () => void;
+  private fileUploadInitialization = 0;
   private readonly injector = inject(Injector);
   private controller?: DynamicDataRendererController;
   private snapshotSubscription?: Subscription;
@@ -76,11 +85,13 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   readonly locationDrafts = signal<Readonly<Record<string, SurveyLocationCoordinates>>>({});
   readonly locationErrors = signal<Readonly<Record<string, string | null>>>({});
   readonly locationBusyIds = signal<ReadonlySet<string>>(new Set());
+  readonly fileUploadStates = signal<Readonly<Record<string, readonly FileUploadState[]>>>({});
+  readonly fileUploadError = signal<string | null>(null);
 
   readonly editorRows = computed(() => flattenRetailAuditChildRows(this.editorDraft() ?? []));
   readonly editorCanSave = computed(() => isRetailAuditChildTreeStructurallyValid(this.editorDraft() ?? []) &&
     this.editorRows().every((row) => isRetailAuditChildEditorSupported(row.node)) &&
-    !this.editorFormulaProjection()?.diagnostics?.some(item => item.severity === 'error'));
+    !this.editorFormulaProjection()?.diagnostics?.some(item => item.severity === 'error') && Object.values(this.fileUploadStates()).every(states => states.every(state => state.status === 'succeeded')));
   readonly formQuestionTypes = FormQuestionTypesEnum;
 
   private readonly filterEffect = effect(() => {
@@ -148,6 +159,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.snapshotSubscription?.unsubscribe();
     this.disposeDynamicSkuChildren();
+    this.disposeFileUploads();
     this.locationRequestTokens.clear();
     this.filterEffect.destroy();
   }
@@ -184,8 +196,10 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     this.bindDynamicAnswerChildren(children);
     this.bindChartChildren(children);
     this.initializeLocationDrafts(children);
+    void this.initializeFileUploads(children);
   }
   cancelEditor(): void {
+    this.disposeFileUploads();
     this.disposeDynamicSkuChildren();
     this.activeEditor.set(null);
     this.editorDraftValue = null;
@@ -195,6 +209,60 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     this.locationErrors.set({});
     this.locationBusyIds.set(new Set());
     this.locationRequestTokens.clear();
+  }
+  isFileUpload(node: RetailAuditChildNode): boolean { return node.questionType === FormQuestionTypesEnum.FileUpload; }
+  fileUploadScopeAvailable(): boolean { return !!this.fileUploadScope; }
+  fileUniqueId(file: Readonly<Record<string, unknown>>): string { return typeof file['fileUniqueId'] === 'string' ? file['fileUniqueId'] : ''; }
+  fileAnswerFiles(node: RetailAuditChildNode): readonly Record<string, unknown>[] {
+    return Array.isArray(node.answer) ? node.answer.filter((item): item is Record<string, unknown> => !!item && typeof item === 'object' && !Array.isArray(item)) : [];
+  }
+  fileStates(node: RetailAuditChildNode): readonly FileUploadState[] { return this.fileUploadStates()[node.questionId] ?? []; }
+  async selectFile(questionId: string, file: File | null): Promise<void> {
+    if (!file || this.disabled()) return;
+    if (!this.fileUploadScope) { this.fileUploadError.set('File upload is not available for this form.'); return; }
+    try { this.fileUploadScope.upload(questionId, file); this.refreshFileUploadStates(); this.fileUploadError.set(null); }
+    catch (error) { this.fileUploadError.set(error instanceof Error ? error.message : 'The selected file could not be uploaded.'); }
+  }
+  retryFileUpload(uploadId: string): void { if (!this.disabled()) { this.fileUploadScope?.retry(uploadId); this.refreshFileUploadStates(); } }
+  cancelFileUpload(uploadId: string): void { if (!this.disabled()) { this.fileUploadScope?.cancel(uploadId); this.refreshFileUploadStates(); } }
+  removeFileUpload(uploadId: string): void { if (!this.disabled()) { this.fileUploadScope?.remove(uploadId); this.refreshFileUploadStates(); } }
+  removeExistingFile(questionId: string, fileUniqueId: string): void {
+    if (this.disabled()) return;
+    const node = this.editorRows().find(row => row.node.questionId === questionId)?.node;
+    if (!node || !Array.isArray(node.answer)) return;
+    const next = node.answer.filter(item => !item || typeof item !== 'object' || Array.isArray(item) || (item as Record<string, unknown>)['fileUniqueId'] !== fileUniqueId);
+    this.updateDraft(questionId, next as AnswerValue, []);
+  }
+  private async initializeFileUploads(nodes: readonly RetailAuditChildNode[]): Promise<void> {
+    const questions = flattenRetailAuditChildRows(nodes).map(row => row.node).filter(node => this.isFileUpload(node));
+    if (!questions.length) return;
+    if (!this.fileTransferHost.isAvailable) { this.fileUploadError.set('File upload is not configured for this form.'); return; }
+    const initialization = ++this.fileUploadInitialization; const editor = this.activeEditor(); if (!editor) return;
+    try {
+      const definitionQuestions: SurveyQuestionDefinition[] = questions.map(node => {
+        const model = this.findChildQuestion(node); if (!model) throw new Error('A file-upload question definition could not be found.');
+        return Object.freeze({ id: node.questionId, sourceId: model.uniqueId ?? undefined, uniqueIdPerForm: model.uniqueIdPerForm ?? undefined, source: model as unknown as Readonly<Record<string, unknown>>, questionType: model.questionType, parentUniqueId: model.parentUniqueId, isActive: model.isActive !== false, isRequired: model.isRequired === true, settings: model.settings ?? null, options: Object.freeze([]) });
+      });
+      const definition: SurveyDefinition = Object.freeze({ id: this.vote.formUniqueId || this.vote.formGuid, formGuid: this.vote.formGuid, sections: Object.freeze([]), questions: Object.freeze(definitionQuestions), expressions: Object.freeze([]), globalVariables: Object.freeze([]) });
+      const session = await this.fileTransferHost.createSession(definition, { formGuid: this.vote.formGuid, pollUniqueId: this.vote.pollUniqueId, idCode: this.vote.identificationCode, formUniqueId: this.vote.formUniqueId });
+      if (initialization !== this.fileUploadInitialization || this.activeEditor()?.itemId !== editor.itemId) { session.coordinator.dispose(); return; }
+      this.fileTransferSession = session;
+      this.fileUploadScope = new RetailAuditFileUploadScope(session.coordinator, editor.itemId, (questionId, answer) => this.updateDraft(questionId, answer as unknown as AnswerValue, []));
+      for (const node of questions) this.fileUploadScope.setInitialAnswer(node.questionId, node.answer);
+      this.fileUploadSubscription = session.runtime.subscribe(() => this.refreshFileUploadStates());
+      this.refreshFileUploadStates(); this.fileUploadError.set(null);
+    } catch (error) { if (initialization === this.fileUploadInitialization) this.fileUploadError.set(error instanceof Error ? error.message : 'File upload could not be initialized.'); }
+  }
+  private refreshFileUploadStates(): void {
+    const scope = this.fileUploadScope; if (!scope) { this.fileUploadStates.set({}); return; }
+    const states: Record<string, readonly FileUploadState[]> = {};
+    for (const row of this.editorRows()) if (this.isFileUpload(row.node)) states[row.node.questionId] = scope.getUploadStates(row.node.questionId);
+    this.fileUploadStates.set(Object.freeze(states));
+  }
+  private disposeFileUploads(): void {
+    this.fileUploadInitialization++; this.fileUploadSubscription?.(); this.fileUploadSubscription = undefined;
+    this.fileUploadScope?.dispose(); this.fileUploadScope = undefined; this.fileTransferSession?.coordinator.dispose(); this.fileTransferSession = undefined;
+    this.fileUploadStates.set({}); this.fileUploadError.set(null);
   }
   updateText(questionId: string, value: string): void {
     const node = this.editorRows().find((row) => row.node.questionId === questionId)?.node;
@@ -226,6 +294,7 @@ export class RetailAudit extends QuestionBase implements OnInit, OnDestroy {
     const editor = this.activeEditor();
     const draft = this.editorDraft();
     if (!editor || !draft || !this.controller || !this.editorCanSave()) return;
+    try { this.fileUploadScope?.assertReadyForSubmission(); } catch (error) { this.fileUploadError.set(error instanceof Error ? error.message : 'Wait for file uploads to finish or remove them.'); return; }
     const current = this.snapshot()?.selectedRetailAuditItems.find((item) =>
       item.retailAuditItemId === editor.itemId);
     if (!current) return;
