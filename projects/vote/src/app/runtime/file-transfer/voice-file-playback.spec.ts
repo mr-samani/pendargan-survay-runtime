@@ -21,6 +21,8 @@ describe('getVoicePlaybackUrl', () => {
       { pollThemeBaseUrl: '/tenant-theme' },
     )).toBe('/tenant-theme/media/voice.ogg');
     expect(getVoicePlaybackUrl({ addressUrl: '{FileServerUrl}/voice.webm' })).toBeNull();
+    expect(getVoicePlaybackUrl({ addressUrl: '{FileServerUrl}/voice.webm' }, { fileServerUrl: '  ' })).toBeNull();
+    expect(getVoicePlaybackUrl({ addressUrl: '{PollThemeBaseUrl}/voice.webm' })).toBeNull();
     expect(getVoicePlaybackUrl(
       { addressUrl: '{FileServerUrl}/voice.webm' },
       { fileServerUrl: 'javascript:alert(1)' },
