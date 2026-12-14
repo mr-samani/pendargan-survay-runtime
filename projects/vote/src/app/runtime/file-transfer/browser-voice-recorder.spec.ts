@@ -137,7 +137,7 @@ describe('BrowserVoiceRecorder', () => {
     expect(runtime.start(state.uploadId)).toBe(true);
     expect(transport.options).toMatchObject({
       headers: { fileToken: 'voice-token' },
-      metadata: { name: 'recorded_voice_poll-42.ogg', formGuid: 'form-guid', pollUniqueId: 'poll-42' },
+      metadata: { name: 'recorded_voice_poll-42.webm', formGuid: 'form-guid', pollUniqueId: 'poll-42' },
     });
     runtime.dispose();
   });
