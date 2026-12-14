@@ -123,8 +123,14 @@
                   }
                 </div>
               }
-              @if (voiceSavedFileCount(row.node) > 0) {
-                <small>{{ voiceSavedFileCount(row.node) }} saved recording(s)</small>
+              @for (savedFile of voiceSavedFiles(row.node); track savedFile['fileUniqueId']) {
+                <div class="retail-voice-upload retail-voice-saved">
+                  <span>{{ savedFile['name'] || savedFile['fileUniqueId'] }}</span>
+                  <small>{{ savedFile['humanSize'] || savedFile['size'] }}</small>
+                  @if (savedFile['fileUniqueId']) {
+                    <button type="button" [disabled]="disabled()" (click)="removeSavedVoiceFile(row.node.questionId, savedFile['fileUniqueId']!.toString())">{{ 'Remove' | translate }}</button>
+                  }
+                </div>
               }
             </div>
           } @else if (isMatrix(row.node)) {
